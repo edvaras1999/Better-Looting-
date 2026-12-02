@@ -30,7 +30,7 @@ public:
 		}
 
 		SetName("BetterLooting");
-		SetVersion(14);
+		SetVersion(15);
 
 		return true;
 	}

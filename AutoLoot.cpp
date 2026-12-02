@@ -49,8 +49,8 @@ namespace
 	struct Rule
 	{
 		bool	pick;
-		bool	glow;
-		int		color;			// 0 dourado, 1 branco, 2 verde, 3 ciano, 4 vermelho
+		bool	glow;			// o apanhar automatico da brilho aos objetos que passam nos limiares
+		int		glowColor;		// cor do brilho da categoria: 0 desligado, 1 classico, 2 dourado, 3 branco, 4 verde, 5 ciano, 6 vermelho
 		int		minValue;
 		int		minVpw;			// valor por peso
 		int		minArmor;
@@ -58,6 +58,18 @@ namespace
 	};
 
 	Rule g_rules[AutoLoot::kTypeCount];
+	int g_extraGlow[4] = { 1, 1, 1, 1 };				// ativadores, contentores, portas, mobilia
+	bool g_hasGlowColor[AutoLoot::kTypeCount];
+	int g_legacyColor[AutoLoot::kTypeCount];			// chave antiga "Color" (0 a 4), convertida no fim da leitura
+
+	const char *kExtraNames[4] = { "Activator", "Container", "Door", "Furniture" };
+
+	int ShaderColorOfGlow(int a_glow)
+	{
+		if (a_glow <= 0) return -1;
+		if (a_glow == 1) return 5;				// classico
+		return (a_glow - 2 > 4) ? 4 : (a_glow - 2);
+	}
 
 	enum NameMode { kExact, kContains, kStarts, kEnds };
 
@@ -211,7 +223,7 @@ namespace
 		const std::string k = Lower(key);
 		if (k == "pick")					rule.pick = (value != 0);
 		else if (k == "glow")				rule.glow = (value != 0);
-		else if (k == "color")				rule.color = (value < 0) ? 0 : ((value > 4) ? 4 : value);
+		else if (k == "glowcolor")			rule.glowColor = (value < 0) ? 0 : ((value > 6) ? 6 : value);
 		else if (k == "minvalue")			rule.minValue = value < 0 ? 0 : value;
 		else if (k == "minvalueperweight")	rule.minVpw = value < 0 ? 0 : value;
 		else if (k == "minarmor")			rule.minArmor = value < 0 ? 0 : value;
@@ -440,13 +452,15 @@ namespace
 			MatchesAny(g_allowNames, name);
 
 		hit.ref = ref;
-		hit.color = rule.color;
+		hit.color = ShaderColorOfGlow(rule.glowColor);
 
 		if (allowed)
 		{
 			// as listas de permissao apanham e dao brilho mesmo abaixo dos limiares ou com o tipo desligado
 			hit.pick = true;
 			hit.glow = true;
+			if (hit.color < 0)
+				hit.color = 0;
 			return true;
 		}
 
@@ -545,7 +559,7 @@ namespace
 		{
 			const Hit &hit = hits[i];
 
-			if (hit.glow && hit.dist2 <= glowR2 && glowed < 48)
+			if (hit.glow && hit.color >= 0 && hit.dist2 <= glowR2 && glowed < 48)
 			{
 				Highlight::Glow(hit.ref, hit.color, 2.0f);
 				++glowed;
@@ -592,12 +606,17 @@ namespace
 		{
 			g_rules[i].pick = false;
 			g_rules[i].glow = false;
-			g_rules[i].color = 0;
+			g_rules[i].glowColor = 2;
+			g_hasGlowColor[i] = false;
+			g_legacyColor[i] = -1;
 			g_rules[i].minValue = 0;
 			g_rules[i].minVpw = 0;
 			g_rules[i].minArmor = 0;
 			g_rules[i].minDamage = 0;
 		}
+
+		for (int e = 0; e < 4; ++e)
+			g_extraGlow[e] = 1;
 
 		g_allowNames.clear();
 		g_forbidNames.clear();
@@ -644,13 +663,51 @@ void AutoLoot::Load()
 			const int index = TypeIndexFromName(section.substr(5));
 			size_t eq = line.find('=');
 			if (index >= 0 && eq != std::string::npos)
-				ApplyRuleKey(g_rules[index], Trim(line.substr(0, eq)), atoi(Trim(line.substr(eq + 1)).c_str()));
+			{
+				const std::string key = Trim(line.substr(0, eq));
+				const int value = atoi(Trim(line.substr(eq + 1)).c_str());
+				const std::string lowerKey = Lower(key);
+				if (lowerKey == "color")
+					g_legacyColor[index] = value;			// formato antigo (0 a 4)
+				else if (lowerKey == "glowcolor")
+				{
+					g_hasGlowColor[index] = true;
+					ApplyRuleKey(g_rules[index], key, value);
+				}
+				else
+					ApplyRuleKey(g_rules[index], key, value);
+			}
+			continue;
+		}
+
+		if (StartsWith(section, "category."))
+		{
+			const std::string name = section.substr(9);
+			size_t eq = line.find('=');
+			if (eq != std::string::npos && Lower(Trim(line.substr(0, eq))) == "glowcolor")
+			{
+				for (int e = 0; e < 4; ++e)
+				{
+					if (name == Lower(kExtraNames[e]))
+					{
+						const int value = atoi(Trim(line.substr(eq + 1)).c_str());
+						g_extraGlow[e] = (value < 0) ? 0 : ((value > 6) ? 6 : value);
+					}
+				}
+			}
 			continue;
 		}
 
 		AddListEntry(section, line);
 	}
 	fclose(file);
+
+	// ficheiros antigos: Color (0 a 4) passa a GlowColor (2 a 6)
+	for (int i = 0; i < kTypeCount; ++i)
+	{
+		if (!g_hasGlowColor[i] && g_legacyColor[i] >= 0)
+			g_rules[i].glowColor = ((g_legacyColor[i] > 4) ? 4 : g_legacyColor[i]) + 2;
+	}
 
 	int picking = 0, glowing = 0;
 	for (int i = 0; i < kTypeCount; ++i)
@@ -728,32 +785,94 @@ void AutoLoot::OnHoldKey(bool a_down, bool a_up, float a_heldSeconds, bool a_loo
 }
 
 
+namespace
+{
+	// -1 = invalida. Tipos: "Type.<Nome>" (0-29); categorias extra: "Category.<Nome>" (30-33)
+	int CategoryFromSection(const std::string &lowerSection)
+	{
+		if (StartsWith(lowerSection, "type."))
+			return TypeIndexFromName(lowerSection.substr(5));
+
+		if (StartsWith(lowerSection, "category."))
+		{
+			const std::string name = lowerSection.substr(9);
+			for (int e = 0; e < 4; ++e)
+			{
+				if (name == Lower(kExtraNames[e]))
+					return AutoLoot::kTypeCount + e;
+			}
+		}
+		return -1;
+	}
+
+	std::string SectionNameOf(int a_category)
+	{
+		if (a_category < AutoLoot::kTypeCount)
+			return std::string("Type.") + kTypeNames[a_category];
+		return std::string("Category.") + kExtraNames[a_category - AutoLoot::kTypeCount];
+	}
+}
+
+
+int AutoLoot::GlowColorOf(int a_category)
+{
+	if (a_category >= 0 && a_category < kTypeCount)
+		return g_rules[a_category].glowColor;
+	if (a_category >= kTypeCount && a_category < kCategoryCount)
+		return g_extraGlow[a_category - kTypeCount];
+	return 0;
+}
+
+
+int AutoLoot::CategoryOf(TESObjectREFR *a_ref)
+{
+	if (!a_ref || !a_ref->baseForm)
+		return -1;
+
+	const char *raw = a_ref->GetReferenceName();
+	const std::string name = Lower(raw ? raw : "");
+
+	const int type = ClassifyRef(a_ref, name);
+	if (type >= 0)
+		return type;
+
+	const FormType ft = a_ref->baseForm->formType;
+	if (ft == FormType::Activator || ft == FormType::TalkingActivator)	return kTypeCount + 0;
+	if (ft == FormType::Container)										return kTypeCount + 1;
+	if (ft == FormType::Door)											return kTypeCount + 2;
+	if (ft == FormType::Furniture)										return kTypeCount + 3;
+	return -1;
+}
+
+
 bool AutoLoot::GetRule(const char *a_section, const char *a_key, int &a_out)
 {
 	if (!a_section || !a_key)
 		return false;
 
-	const std::string section = Lower(a_section);
-	if (StartsWith(section, "type."))
-	{
-		const int index = TypeIndexFromName(section.substr(5));
-		if (index < 0)
-			return false;
+	const int category = CategoryFromSection(Lower(a_section));
+	if (category < 0)
+		return false;
 
-		const std::string key = Lower(a_key);
-		const Rule &r = g_rules[index];
-		if (key == "pick")						a_out = r.pick ? 1 : 0;
-		else if (key == "glow")					a_out = r.glow ? 1 : 0;
-		else if (key == "color")				a_out = r.color;
-		else if (key == "minvalue")				a_out = r.minValue;
-		else if (key == "minvalueperweight")	a_out = r.minVpw;
-		else if (key == "minarmor")				a_out = r.minArmor;
-		else if (key == "mindamage")			a_out = r.minDamage;
-		else return false;
+	const std::string key = Lower(a_key);
+	if (key == "glowcolor")
+	{
+		a_out = GlowColorOf(category);
 		return true;
 	}
 
-	return false;
+	if (category >= kTypeCount)
+		return false;
+
+	const Rule &r = g_rules[category];
+	if (key == "pick")						a_out = r.pick ? 1 : 0;
+	else if (key == "glow")					a_out = r.glow ? 1 : 0;
+	else if (key == "minvalue")				a_out = r.minValue;
+	else if (key == "minvalueperweight")	a_out = r.minVpw;
+	else if (key == "minarmor")				a_out = r.minArmor;
+	else if (key == "mindamage")			a_out = r.minDamage;
+	else return false;
+	return true;
 }
 
 
@@ -762,13 +881,21 @@ bool AutoLoot::SetRule(const char *a_section, const char *a_key, int a_value)
 	if (!a_section || !a_key)
 		return false;
 
-	const std::string section = Lower(a_section);
-	if (!StartsWith(section, "type."))
+	const int category = CategoryFromSection(Lower(a_section));
+	if (category < 0)
 		return false;
 
-	const int index = TypeIndexFromName(section.substr(5));
-	if (index < 0 || !ApplyRuleKey(g_rules[index], a_key, a_value))
+	const std::string key = Lower(a_key);
+	if (category >= kTypeCount)
+	{
+		if (key != "glowcolor")
+			return false;
+		g_extraGlow[category - kTypeCount] = (a_value < 0) ? 0 : ((a_value > 6) ? 6 : a_value);
+	}
+	else if (!ApplyRuleKey(g_rules[category], a_key, a_value))
+	{
 		return false;
+	}
 
 	// grava o valor ja limitado
 	int stored = 0;
@@ -776,7 +903,7 @@ bool AutoLoot::SetRule(const char *a_section, const char *a_key, int a_value)
 
 	char buf[16];
 	sprintf_s(buf, "%d", stored);
-	const std::string sectionName = std::string("Type.") + kTypeNames[index];
+	const std::string sectionName = SectionNameOf(category);
 	if (!WritePrivateProfileStringA(sectionName.c_str(), a_key, buf, Settings::GetAutoLootIniPath()))
 		_MESSAGE("AVISO: nao consegui gravar %s/%s no ficheiro de regras (erro %lu)", sectionName.c_str(), a_key, GetLastError());
 

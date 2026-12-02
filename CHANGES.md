@@ -3,6 +3,23 @@
 Better Looting is an improved version of QuickLoot IE LE (see [NOTICE.md](NOTICE.md)). This file lists what
 it adds or changes, newest first.
 
+## 0.15
+
+- **MCM reorganized into five pages** (General, Controls, Highlight, Auto-loot, Corpses). The menu is in English by
+  default and Portuguese is optional: texts are never shown in both languages, and the page names follow the language
+  (reopen the menu after changing it).
+- **One color table for everything.** The glow color is now chosen per category (the 30 item types plus activators,
+  containers, doors and furniture) in the Highlight page, and the crosshair highlight, the area scan and auto-loot all use
+  it. Each category can be Off, Classic or one of 5 colors. This replaces the global color and the per-type switches of
+  the crosshair highlight, and ends the fight between colors.
+- **Classic glow**: the original look of the first versions (no color), as an option for any category. Doors, containers,
+  activators and furniture are Classic by default. The ESP has 12 more shaders for it.
+- **Controls page** shows the keyboard or the gamepad, by choice or following the device you used last.
+- Auto-loot rules in the MCM are grouped (weapons and ammo, armor and jewelry, consumables, books and keys, valuables,
+  other) instead of three long pages.
+- Corpse glow uses the same choices (`iHLCorpseGlow`, default green).
+- `BetterLooting_AutoLoot.ini`: `GlowColor` per type (old `Color` values are converted) and `[Category.*]` sections.
+
 ## 0.14
 
 - **Auto-loot.** Picks up loose objects and harvests flora by itself, and makes them glow, following per-type rules:

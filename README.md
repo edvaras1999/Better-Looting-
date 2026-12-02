@@ -9,7 +9,7 @@ Look at a chest, a barrel or a body and its contents show up in a small window n
 Take one item, take everything, use or equip it, or open the container the usual way, without going through
 the inventory screen. Hold a key to light up nearby loot and lootable corpses.
 
-> Status: **v0.14**. Early versions are tested by one person; expect rough edges. See [CHANGES.md](CHANGES.md).
+> Status: **v0.15**. Early versions are tested by one person; expect rough edges. See [CHANGES.md](CHANGES.md).
 
 ## Features
 
@@ -20,8 +20,9 @@ the inventory screen. Hold a key to light up nearby loot and lootable corpses.
   and modifier for keyboard and mouse, and a remappable button and modifier for the **gamepad**, with the right
   icons in the button bar.
 - Sorting by category and by name, value, weight or value per weight.
-- **Highlight** of the object under the crosshair, with a colored glow (5 colors, 5 intensity steps), filters by
-  object type and red for what would be stealing.
+- **Highlight** of the object under the crosshair, with a colored glow (5 colors, 5 intensity steps, or the Classic
+  original look), one color per kind of object (34 categories, each can be Off), and red for what would be stealing.
+  The same colors are used by the area scan and by auto-loot.
 - **Area scan**: hold a key (or a gamepad button) to light up nearby objects and **lootable corpses**. Works even if
   the crosshair highlight is off.
 - **Lootable corpses**: optional filters (quest items, keys, enchanted gear, books, consumables, minimum value), an
@@ -80,8 +81,8 @@ come out swapped, swap `iEquipSlotIdRight` and `iEquipSlotIdLeft` in the INI.
 
 ## Auto-loot
 
-Turn it on in the MCM (page **Auto-loot**) and choose what you want in the pages **Auto types**, **Auto colors** and
-**Auto limits**. Everything is off until you turn a type on.
+Turn it on in the MCM (page **Auto-loot**) and choose what you want there, group by group. The glow colors are set in
+the **Highlight** page. Everything is off until you turn a type on.
 
 - **What it touches:** loose objects, flora (it harvests them) and, optionally, ore veins (you need a pickaxe equipped).
   **Never** corpses, containers, doors, levers or anything owned by someone (that would be stealing). It does nothing
@@ -105,8 +106,18 @@ Turn it on in the MCM (page **Auto-loot**) and choose what you want in the pages
 ## Configuration
 
 Everything is in the MCM (**Better Looting**) and in `BetterLooting.ini` and `BetterLooting_AutoLoot.ini`, which the MCM
-writes to. Pages: General (language, look, behavior, sorting), Window (size, position, opacity, columns), Keys, Highlight,
-and four for auto-loot (Auto-loot, Auto types, Auto colors, Auto limits).
+writes to. The menu is in English; Portuguese is optional (page General), never both at once. Five pages:
+
+- **General**: language, look, which controls the Controls page shows, behavior, sorting, and the window (size,
+  position, opacity, columns and icons).
+- **Controls**: all keys, buttons and modifiers, for the keyboard and mouse or for the gamepad. By default it shows the
+  device you used last (changeable in General).
+- **Highlight**: the crosshair highlight, the area scan, and the glow color of every category (Off, Classic, Gold, White,
+  Green, Cyan, Red). Doors, containers, activators and furniture are Classic by default.
+- **Auto-loot**: the switch, radii and rules by group (pick up, glow, limits).
+- **Corpses**: corpse glow, distance, searched corpses, always-on highlight and loot filters.
+
+The names of the pages change language when you close and reopen the menu.
 
 ## Objectives
 

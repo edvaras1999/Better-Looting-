@@ -1,16 +1,20 @@
 Scriptname BetterLootingMCM extends SKI_ConfigBase
-{ Menu MCM do Better Looting (SkyUI). Textos em English e Portugues (sem acentos, por causa das fontes do jogo).
-  Todas as opcoes gravam no BetterLooting.ini atraves da DLL; nada fica guardado no save. }
+{ Menu MCM do Better Looting (SkyUI). Gerado por tools/gen_mcm.py - nao editar a mao.
+  Ingles por omissao, portugues opcional (sem acentos, por causa das fontes do jogo): nunca as duas linguas ao mesmo tempo.
+  Todas as opcoes gravam nos ficheiros .ini atraves da DLL; nada fica guardado no save. }
 
 int lang = 0
+int alGroup = 0
 
-; ---------------- interruptores ----------------
+string[] pgEN
+string[] pgPT
+
+; ---------------- interruptores e sliders ----------------
 string[] tKey
 string[] tEN
 string[] tPT
 int[] tOpt
 
-; ---------------- sliders ----------------
 string[] sKey
 string[] sEN
 string[] sPT
@@ -20,7 +24,7 @@ float[] sStep
 string[] sFmt
 int[] sOpt
 
-; ---------------- teclas (tecla + modificador) ----------------
+; ---------------- teclado/rato e comando ----------------
 string[] aKey
 string[] aMod
 string[] aEN
@@ -34,57 +38,47 @@ int[] pOptMod
 int[] padMask
 string[] padName
 
-; ---------------- apanhar automatico ----------------
-string[] rName
-string[] rEN
-string[] rPT
-int[] rExtra
+; ---------------- categorias (cores) e regras do apanhar automatico ----------------
+string[] cName
+string[] cEN
+string[] cPT
+int[] cExtra
+int[] oCat
 int[] oPick
 int[] oGlow
-int[] oColor
 int[] oMinVal
 int[] oMinVpw
 int[] oMinX
-int oALKeyToggle
-int oALKeyHold
-int oALPadToggle
-int oALPadHold
 
 ; ---------------- menus ----------------
 int oLang
+int oView
 int oVisual
 int oAnchorX
 int oAnchorY
 int oSortBy
-int oHLColor
-int oHLCorpseColor
+int oCorpseGlow
+int oGroup
 
 int Function GetVersion()
-	return 2
+	return 3
 EndFunction
 
 Event OnConfigInit()
 	ModName = "Better Looting"
-	BuildPages()
 	BuildTables()
+	BuildPages()
 EndEvent
 
 Event OnVersionUpdate(int a_version)
-	BuildPages()
 	BuildTables()
+	BuildPages()
 EndEvent
 
-Function BuildPages()
-	Pages = new string[8]
-	Pages[0] = "General / Geral"
-	Pages[1] = "Window / Janela"
-	Pages[2] = "Keys / Teclas"
-	Pages[3] = "Highlight / Realce"
-	Pages[4] = "Auto-loot / Apanhar"
-	Pages[5] = "Auto types / Tipos"
-	Pages[6] = "Auto colors / Cores"
-	Pages[7] = "Auto limits / Limiares"
-EndFunction
+; o SkyUI le a lista de paginas quando o menu abre: e aqui que os nomes seguem o idioma
+Event OnConfigOpen()
+	BuildPages()
+EndEvent
 
 string Function L(string en, string pt)
 	if lang == 1
@@ -93,11 +87,46 @@ string Function L(string en, string pt)
 	return en
 EndFunction
 
+Function BuildPages()
+	lang = BetterLootingNative.GetInt("iLanguage", 0)
+	pgEN = new string[5]
+	pgPT = new string[5]
+	pgEN[0] = "General"
+	pgPT[0] = "Geral"
+	pgEN[1] = "Controls"
+	pgPT[1] = "Controlos"
+	pgEN[2] = "Highlight"
+	pgPT[2] = "Realce"
+	pgEN[3] = "Auto-loot"
+	pgPT[3] = "Apanhar auto"
+	pgEN[4] = "Corpses"
+	pgPT[4] = "Cadaveres"
+	Pages = new string[5]
+	int i = 0
+	while i < 5
+		Pages[i] = L(pgEN[i], pgPT[i])
+		i += 1
+	endwhile
+EndFunction
+
+; a pagina aberta pode ter o nome na outra lingua (depois de mudar o idioma)
+int Function PageIndex(string a_page)
+	int i = 0
+	while i < 5
+		if a_page == pgEN[i] || a_page == pgPT[i]
+			return i
+		endif
+		i += 1
+	endwhile
+	return -1
+EndFunction
+
 Function BuildTables()
-	tKey = new string[43]
-	tEN = new string[43]
-	tPT = new string[43]
-	tOpt = new int[43]
+	lang = BetterLootingNative.GetInt("iLanguage", 0)
+	tKey = new string[27]
+	tEN = new string[27]
+	tPT = new string[27]
+	tOpt = new int[27]
 	tKey[0] = "bDisableInCombat"
 	tEN[0] = "Disable in combat"
 	tPT[0] = "Desativar em combate"
@@ -135,98 +164,50 @@ Function BuildTables()
 	tEN[11] = "Weightless items first"
 	tPT[11] = "Itens sem peso primeiro"
 	tKey[12] = "bHLEnabled"
-	tEN[12] = "Highlight objects under the crosshair"
-	tPT[12] = "Realcar objetos na mira"
+	tEN[12] = "Highlight the object under the crosshair"
+	tPT[12] = "Realcar o objeto na mira"
 	tKey[13] = "bHLRedStealable"
-	tEN[13] = "Red highlight for what would be stealing"
-	tPT[13] = "Realce vermelho para o que seria roubo"
+	tEN[13] = "Red glow for what would be stealing"
+	tPT[13] = "Brilho vermelho para o que seria roubo"
 	tKey[14] = "bHLIgnoreUnnamed"
 	tEN[14] = "Ignore objects without a name"
 	tPT[14] = "Ignorar objetos sem nome"
-	tKey[15] = "bHLActivator"
-	tEN[15] = "Activators"
-	tPT[15] = "Ativadores"
-	tKey[16] = "bHLTalkingActivator"
-	tEN[16] = "Talking activators"
-	tPT[16] = "Ativadores falantes"
-	tKey[17] = "bHLContainer"
-	tEN[17] = "Containers"
-	tPT[17] = "Contentores"
-	tKey[18] = "bHLDoor"
-	tEN[18] = "Doors"
-	tPT[18] = "Portas"
-	tKey[19] = "bHLFlora"
-	tEN[19] = "Flora and trees"
-	tPT[19] = "Flora e arvores"
-	tKey[20] = "bHLFurniture"
-	tEN[20] = "Furniture"
-	tPT[20] = "Mobilia"
-	tKey[21] = "bHLArmor"
-	tEN[21] = "Armor and clothes"
-	tPT[21] = "Armaduras e roupas"
-	tKey[22] = "bHLWeapon"
-	tEN[22] = "Weapons"
-	tPT[22] = "Armas"
-	tKey[23] = "bHLAmmo"
-	tEN[23] = "Ammo"
-	tPT[23] = "Municao"
-	tKey[24] = "bHLBook"
-	tEN[24] = "Books"
-	tPT[24] = "Livros"
-	tKey[25] = "bHLIngredient"
-	tEN[25] = "Ingredients"
-	tPT[25] = "Ingredientes"
-	tKey[26] = "bHLKey"
-	tEN[26] = "Keys"
-	tPT[26] = "Chaves"
-	tKey[27] = "bHLMisc"
-	tEN[27] = "Misc items"
-	tPT[27] = "Itens diversos"
-	tKey[28] = "bHLPotion"
-	tEN[28] = "Potions"
-	tPT[28] = "Pocoes"
-	tKey[29] = "bHLScroll"
-	tEN[29] = "Scrolls"
-	tPT[29] = "Pergaminhos"
-	tKey[30] = "bHLSoulGem"
-	tEN[30] = "Soul gems"
-	tPT[30] = "Gemas de alma"
-	tKey[31] = "bHLScanEnabled"
-	tEN[31] = "Area scan (hold the key)"
-	tPT[31] = "Varrimento por raio (manter a tecla)"
-	tKey[32] = "bHLCorpses"
-	tEN[32] = "Highlight lootable corpses (crosshair and scan)"
-	tPT[32] = "Realcar cadaveres com loot (mira e varrimento)"
-	tKey[33] = "bHLCorpseHideSearched"
-	tEN[33] = "Hide corpses already searched"
-	tPT[33] = "Esconder cadaveres ja revistados"
-	tKey[34] = "bHLCorpseFilter"
-	tEN[34] = "Only highlight corpses with interesting loot"
-	tPT[34] = "Realcar so cadaveres com loot interessante"
-	tKey[35] = "bHLCFQuest"
-	tEN[35] = "Interesting: quest items"
-	tPT[35] = "Interessante: itens de missao"
-	tKey[36] = "bHLCFKey"
-	tEN[36] = "Interesting: keys"
-	tPT[36] = "Interessante: chaves"
-	tKey[37] = "bHLCFEnchanted"
-	tEN[37] = "Interesting: enchanted weapons and armor"
-	tPT[37] = "Interessante: armas e armaduras encantadas"
-	tKey[38] = "bHLCFBooks"
-	tEN[38] = "Interesting: books"
-	tPT[38] = "Interessante: livros"
-	tKey[39] = "bHLCFConsumables"
-	tEN[39] = "Interesting: potions, food, ingredients and scrolls"
-	tPT[39] = "Interessante: pocoes, comida, ingredientes e pergaminhos"
-	tKey[40] = "bHLCorpseAlways"
-	tEN[40] = "Always highlight lootable corpses (no key needed)"
-	tPT[40] = "Realcar sempre os cadaveres com loot (sem tecla)"
-	tKey[41] = "bAutoLoot"
-	tEN[41] = "Auto-loot (picks up and lights what your rules allow)"
-	tPT[41] = "Apanhar automatico (apanha e da brilho ao que as regras permitem)"
-	tKey[42] = "bALAlways"
-	tEN[42] = "Always on (no key needed)"
-	tPT[42] = "Sempre ligado (sem tecla)"
+	tKey[15] = "bHLScanEnabled"
+	tEN[15] = "Area scan (hold the key)"
+	tPT[15] = "Varrimento por raio (manter a tecla)"
+	tKey[16] = "bAutoLoot"
+	tEN[16] = "Auto-loot (picks up and lights what your rules allow)"
+	tPT[16] = "Apanhar automatico (apanha e da brilho ao que as regras permitem)"
+	tKey[17] = "bALAlways"
+	tEN[17] = "Always on (no key needed)"
+	tPT[17] = "Sempre ligado (sem tecla)"
+	tKey[18] = "bHLCorpses"
+	tEN[18] = "Highlight lootable corpses (crosshair and scan)"
+	tPT[18] = "Realcar cadaveres com loot (mira e varrimento)"
+	tKey[19] = "bHLCorpseHideSearched"
+	tEN[19] = "Hide corpses already searched"
+	tPT[19] = "Esconder cadaveres ja revistados"
+	tKey[20] = "bHLCorpseAlways"
+	tEN[20] = "Always highlight lootable corpses (no key needed)"
+	tPT[20] = "Realcar sempre os cadaveres com loot (sem tecla)"
+	tKey[21] = "bHLCorpseFilter"
+	tEN[21] = "Only highlight corpses with interesting loot"
+	tPT[21] = "Realcar so cadaveres com loot interessante"
+	tKey[22] = "bHLCFQuest"
+	tEN[22] = "Interesting: quest items"
+	tPT[22] = "Interessante: itens de missao"
+	tKey[23] = "bHLCFKey"
+	tEN[23] = "Interesting: keys"
+	tPT[23] = "Interessante: chaves"
+	tKey[24] = "bHLCFEnchanted"
+	tEN[24] = "Interesting: enchanted weapons and armor"
+	tPT[24] = "Interessante: armas e armaduras encantadas"
+	tKey[25] = "bHLCFBooks"
+	tEN[25] = "Interesting: books"
+	tPT[25] = "Interessante: livros"
+	tKey[26] = "bHLCFConsumables"
+	tEN[26] = "Interesting: potions, food, ingredients and scrolls"
+	tPT[26] = "Interessante: pocoes, comida, ingredientes e pergaminhos"
 	sKey = new string[21]
 	sEN = new string[21]
 	sPT = new string[21]
@@ -299,28 +280,28 @@ Function BuildTables()
 	sStep[8] = 50.0
 	sFmt[8] = "{0} ms"
 	sKey[9] = "iHLCrosshairMs"
-	sEN[9] = "Crosshair highlight duration"
-	sPT[9] = "Duracao do realce na mira"
+	sEN[9] = "Crosshair glow duration"
+	sPT[9] = "Duracao do brilho na mira"
 	sMin[9] = 100.0
 	sMax[9] = 10000.0
 	sStep[9] = 100.0
 	sFmt[9] = "{0} ms"
 	sKey[10] = "iHLScanHoldMs"
-	sEN[10] = "Scan: time to hold the key (0 = one tap)"
+	sEN[10] = "Area scan: time to hold the key (0 = one tap)"
 	sPT[10] = "Varrimento: tempo a manter a tecla (0 = um toque)"
 	sMin[10] = 0.0
 	sMax[10] = 2000.0
 	sStep[10] = 50.0
 	sFmt[10] = "{0} ms"
 	sKey[11] = "iHLScanRadius"
-	sEN[11] = "Scan radius"
+	sEN[11] = "Area scan radius"
 	sPT[11] = "Raio do varrimento"
 	sMin[11] = 300.0
 	sMax[11] = 5000.0
 	sStep[11] = 100.0
 	sFmt[11] = "{0}"
 	sKey[12] = "iHLScanMs"
-	sEN[12] = "Scan glow duration"
+	sEN[12] = "Area scan glow duration"
 	sPT[12] = "Duracao do brilho do varrimento"
 	sMin[12] = 500.0
 	sMax[12] = 10000.0
@@ -376,18 +357,18 @@ Function BuildTables()
 	sStep[19] = 1.0
 	sFmt[19] = "{0}"
 	sKey[20] = "iALHoldMs"
-	sEN[20] = "Time to hold the hold key (0 = one tap)"
-	sPT[20] = "Tempo a manter a tecla premida (0 = um toque)"
+	sEN[20] = "Auto-loot: time to hold the key (0 = one tap)"
+	sPT[20] = "Apanhar automatico: tempo a manter a tecla (0 = um toque)"
 	sMin[20] = 0.0
 	sMax[20] = 2000.0
 	sStep[20] = 50.0
 	sFmt[20] = "{0} ms"
-	aKey = new string[8]
-	aMod = new string[8]
-	aEN = new string[8]
-	aPT = new string[8]
-	aOptKey = new int[8]
-	aOptMod = new int[8]
+	aKey = new string[10]
+	aMod = new string[10]
+	aEN = new string[10]
+	aPT = new string[10]
+	aOptKey = new int[10]
+	aOptMod = new int[10]
 	aKey[0] = "iKeyTake"
 	aMod[0] = "iModTake"
 	aEN[0] = "Take"
@@ -420,10 +401,18 @@ Function BuildTables()
 	aMod[7] = ""
 	aEN[7] = "Area scan key (hold)"
 	aPT[7] = "Tecla do varrimento (manter)"
-	pKey = new string[8]
-	pMod = new string[8]
-	pOptKey = new int[8]
-	pOptMod = new int[8]
+	aKey[8] = "iALToggleKey"
+	aMod[8] = ""
+	aEN[8] = "Auto-loot: toggle key"
+	aPT[8] = "Apanhar automatico: tecla de ligar/desligar"
+	aKey[9] = "iALHoldKey"
+	aMod[9] = ""
+	aEN[9] = "Auto-loot: hold key"
+	aPT[9] = "Apanhar automatico: tecla para manter premida"
+	pKey = new string[10]
+	pMod = new string[10]
+	pOptKey = new int[10]
+	pOptMod = new int[10]
 	pKey[0] = "iPadTake"
 	pMod[0] = "iPadModTake"
 	pKey[1] = "iPadTakeOne"
@@ -440,42 +429,192 @@ Function BuildTables()
 	pMod[6] = "iPadModEquipLeft"
 	pKey[7] = "iHLScanPad"
 	pMod[7] = ""
+	pKey[8] = "iALPadToggle"
+	pMod[8] = ""
+	pKey[9] = "iALPadHold"
+	pMod[9] = ""
 	padMask = new int[17]
 	padName = new string[17]
 	padMask[0] = 0
-	padName[0] = "None"
+	padName[0] = L("None", "Nenhum")
 	padMask[1] = 4096
-	padName[1] = "A"
+	padName[1] = L("A", "A")
 	padMask[2] = 8192
-	padName[2] = "B"
+	padName[2] = L("B", "B")
 	padMask[3] = 16384
-	padName[3] = "X"
+	padName[3] = L("X", "X")
 	padMask[4] = 32768
-	padName[4] = "Y"
+	padName[4] = L("Y", "Y")
 	padMask[5] = 256
-	padName[5] = "LB"
+	padName[5] = L("LB", "LB")
 	padMask[6] = 512
-	padName[6] = "RB"
+	padName[6] = L("RB", "RB")
 	padMask[7] = 9
-	padName[7] = "LT"
+	padName[7] = L("LT", "LT")
 	padMask[8] = 10
-	padName[8] = "RT"
+	padName[8] = L("RT", "RT")
 	padMask[9] = 32
-	padName[9] = "Back"
+	padName[9] = L("Back", "Back")
 	padMask[10] = 16
-	padName[10] = "Start"
+	padName[10] = L("Start", "Start")
 	padMask[11] = 64
-	padName[11] = "L stick click"
+	padName[11] = L("Left stick click", "Clique do analogico esq.")
 	padMask[12] = 128
-	padName[12] = "R stick click"
+	padName[12] = L("Right stick click", "Clique do analogico dir.")
 	padMask[13] = 1
-	padName[13] = "D-pad up"
+	padName[13] = L("D-pad up", "D-pad cima")
 	padMask[14] = 2
-	padName[14] = "D-pad down"
+	padName[14] = L("D-pad down", "D-pad baixo")
 	padMask[15] = 4
-	padName[15] = "D-pad left"
+	padName[15] = L("D-pad left", "D-pad esquerda")
 	padMask[16] = 8
-	padName[16] = "D-pad right"
+	padName[16] = L("D-pad right", "D-pad direita")
+	cName = new string[34]
+	cEN = new string[34]
+	cPT = new string[34]
+	cExtra = new int[34]
+	oCat = new int[34]
+	oPick = new int[34]
+	oGlow = new int[34]
+	oMinVal = new int[34]
+	oMinVpw = new int[34]
+	oMinX = new int[34]
+	cName[0] = "Weapon1H"
+	cEN[0] = "One-handed weapons"
+	cPT[0] = "Armas de uma mao"
+	cExtra[0] = 2
+	cName[1] = "Weapon2H"
+	cEN[1] = "Two-handed weapons"
+	cPT[1] = "Armas de duas maos"
+	cExtra[1] = 2
+	cName[2] = "Bow"
+	cEN[2] = "Bows and crossbows"
+	cPT[2] = "Arcos e bestas"
+	cExtra[2] = 2
+	cName[3] = "Staff"
+	cEN[3] = "Staves"
+	cPT[3] = "Cajados"
+	cExtra[3] = 2
+	cName[4] = "Ammo"
+	cEN[4] = "Ammo"
+	cPT[4] = "Municao"
+	cExtra[4] = 2
+	cName[5] = "ArmorHeavy"
+	cEN[5] = "Heavy armor"
+	cPT[5] = "Armadura pesada"
+	cExtra[5] = 1
+	cName[6] = "ArmorLight"
+	cEN[6] = "Light armor"
+	cPT[6] = "Armadura leve"
+	cExtra[6] = 1
+	cName[7] = "Clothing"
+	cEN[7] = "Clothing"
+	cPT[7] = "Roupas"
+	cExtra[7] = 1
+	cName[8] = "Shield"
+	cEN[8] = "Shields"
+	cPT[8] = "Escudos"
+	cExtra[8] = 1
+	cName[9] = "Jewelry"
+	cEN[9] = "Jewelry"
+	cPT[9] = "Joias"
+	cExtra[9] = 1
+	cName[10] = "Potion"
+	cEN[10] = "Potions"
+	cPT[10] = "Pocoes"
+	cExtra[10] = 0
+	cName[11] = "Poison"
+	cEN[11] = "Poisons"
+	cPT[11] = "Venenos"
+	cExtra[11] = 0
+	cName[12] = "Food"
+	cEN[12] = "Food and drinks"
+	cPT[12] = "Comida e bebidas"
+	cExtra[12] = 0
+	cName[13] = "Ingredient"
+	cEN[13] = "Ingredients"
+	cPT[13] = "Ingredientes"
+	cExtra[13] = 0
+	cName[14] = "Scroll"
+	cEN[14] = "Scrolls"
+	cPT[14] = "Pergaminhos"
+	cExtra[14] = 0
+	cName[15] = "SpellTome"
+	cEN[15] = "Spell tomes"
+	cPT[15] = "Tomos de feitico"
+	cExtra[15] = 0
+	cName[16] = "SkillBook"
+	cEN[16] = "Skill books"
+	cPT[16] = "Livros de skill"
+	cExtra[16] = 0
+	cName[17] = "BookOther"
+	cEN[17] = "Other books and notes"
+	cPT[17] = "Outros livros e notas"
+	cExtra[17] = 0
+	cName[18] = "Key"
+	cEN[18] = "Keys"
+	cPT[18] = "Chaves"
+	cExtra[18] = 0
+	cName[19] = "SoulGemEmpty"
+	cEN[19] = "Empty soul gems"
+	cPT[19] = "Gemas de alma vazias"
+	cExtra[19] = 0
+	cName[20] = "SoulGemFilled"
+	cEN[20] = "Filled soul gems"
+	cPT[20] = "Gemas de alma cheias"
+	cExtra[20] = 0
+	cName[21] = "Gem"
+	cEN[21] = "Gems"
+	cPT[21] = "Gemas"
+	cExtra[21] = 0
+	cName[22] = "Ingot"
+	cEN[22] = "Ingots"
+	cPT[22] = "Barras"
+	cExtra[22] = 0
+	cName[23] = "Ore"
+	cEN[23] = "Loose ore"
+	cPT[23] = "Minerio solto"
+	cExtra[23] = 0
+	cName[24] = "Lockpick"
+	cEN[24] = "Lockpicks"
+	cPT[24] = "Lockpicks"
+	cExtra[24] = 0
+	cName[25] = "Gold"
+	cEN[25] = "Gold"
+	cPT[25] = "Ouro"
+	cExtra[25] = 0
+	cName[26] = "Torch"
+	cEN[26] = "Torches and lights"
+	cPT[26] = "Tochas e luzes"
+	cExtra[26] = 0
+	cName[27] = "MiscOther"
+	cEN[27] = "Other misc items"
+	cPT[27] = "Outros itens diversos"
+	cExtra[27] = 0
+	cName[28] = "Flora"
+	cEN[28] = "Flora (harvest)"
+	cPT[28] = "Flora (colher)"
+	cExtra[28] = 0
+	cName[29] = "OreVein"
+	cEN[29] = "Ore veins"
+	cPT[29] = "Filoes de minerio"
+	cExtra[29] = 0
+	cName[30] = "Activator"
+	cEN[30] = "Activators"
+	cPT[30] = "Ativadores"
+	cExtra[30] = 0
+	cName[31] = "Container"
+	cEN[31] = "Containers"
+	cPT[31] = "Contentores"
+	cExtra[31] = 0
+	cName[32] = "Door"
+	cEN[32] = "Doors"
+	cPT[32] = "Portas"
+	cExtra[32] = 0
+	cName[33] = "Furniture"
+	cEN[33] = "Furniture"
+	cPT[33] = "Mobilia"
+	cExtra[33] = 0
 
 	; ids de opcoes por preencher: -1 (o id 0 e valido, por isso nao serve de "vazio")
 	int n = 0
@@ -492,167 +631,31 @@ Function BuildTables()
 	while n < aOptKey.Length
 		aOptKey[n] = -1
 		aOptMod[n] = -1
+		pOptKey[n] = -1
+		pOptMod[n] = -1
 		n += 1
 	endwhile
-	oLang = -1
-	oVisual = -1
-	oAnchorX = -1
-	oAnchorY = -1
-	oSortBy = -1
-	oHLColor = -1
-	oHLCorpseColor = -1
-	rName = new string[30]
-	rEN = new string[30]
-	rPT = new string[30]
-	rExtra = new int[30]
-	oPick = new int[30]
-	oGlow = new int[30]
-	oColor = new int[30]
-	oMinVal = new int[30]
-	oMinVpw = new int[30]
-	oMinX = new int[30]
-	rName[0] = "Weapon1H"
-	rEN[0] = "One-handed weapons"
-	rPT[0] = "Armas de uma mao"
-	rExtra[0] = 2
-	rName[1] = "Weapon2H"
-	rEN[1] = "Two-handed weapons"
-	rPT[1] = "Armas de duas maos"
-	rExtra[1] = 2
-	rName[2] = "Bow"
-	rEN[2] = "Bows and crossbows"
-	rPT[2] = "Arcos e bestas"
-	rExtra[2] = 2
-	rName[3] = "Staff"
-	rEN[3] = "Staves"
-	rPT[3] = "Cajados"
-	rExtra[3] = 2
-	rName[4] = "Ammo"
-	rEN[4] = "Ammo"
-	rPT[4] = "Municao"
-	rExtra[4] = 2
-	rName[5] = "ArmorHeavy"
-	rEN[5] = "Heavy armor"
-	rPT[5] = "Armadura pesada"
-	rExtra[5] = 1
-	rName[6] = "ArmorLight"
-	rEN[6] = "Light armor"
-	rPT[6] = "Armadura leve"
-	rExtra[6] = 1
-	rName[7] = "Clothing"
-	rEN[7] = "Clothing"
-	rPT[7] = "Roupas"
-	rExtra[7] = 1
-	rName[8] = "Shield"
-	rEN[8] = "Shields"
-	rPT[8] = "Escudos"
-	rExtra[8] = 1
-	rName[9] = "Jewelry"
-	rEN[9] = "Jewelry"
-	rPT[9] = "Joias"
-	rExtra[9] = 1
-	rName[10] = "Potion"
-	rEN[10] = "Potions"
-	rPT[10] = "Pocoes"
-	rExtra[10] = 0
-	rName[11] = "Poison"
-	rEN[11] = "Poisons"
-	rPT[11] = "Venenos"
-	rExtra[11] = 0
-	rName[12] = "Food"
-	rEN[12] = "Food and drinks"
-	rPT[12] = "Comida e bebidas"
-	rExtra[12] = 0
-	rName[13] = "Ingredient"
-	rEN[13] = "Ingredients"
-	rPT[13] = "Ingredientes"
-	rExtra[13] = 0
-	rName[14] = "Scroll"
-	rEN[14] = "Scrolls"
-	rPT[14] = "Pergaminhos"
-	rExtra[14] = 0
-	rName[15] = "SpellTome"
-	rEN[15] = "Spell tomes"
-	rPT[15] = "Tomos de feitico"
-	rExtra[15] = 0
-	rName[16] = "SkillBook"
-	rEN[16] = "Skill books"
-	rPT[16] = "Livros de skill"
-	rExtra[16] = 0
-	rName[17] = "BookOther"
-	rEN[17] = "Other books and notes"
-	rPT[17] = "Outros livros e notas"
-	rExtra[17] = 0
-	rName[18] = "Key"
-	rEN[18] = "Keys"
-	rPT[18] = "Chaves"
-	rExtra[18] = 0
-	rName[19] = "SoulGemEmpty"
-	rEN[19] = "Empty soul gems"
-	rPT[19] = "Gemas de alma vazias"
-	rExtra[19] = 0
-	rName[20] = "SoulGemFilled"
-	rEN[20] = "Filled soul gems"
-	rPT[20] = "Gemas de alma cheias"
-	rExtra[20] = 0
-	rName[21] = "Gem"
-	rEN[21] = "Gems"
-	rPT[21] = "Gemas"
-	rExtra[21] = 0
-	rName[22] = "Ingot"
-	rEN[22] = "Ingots"
-	rPT[22] = "Barras"
-	rExtra[22] = 0
-	rName[23] = "Ore"
-	rEN[23] = "Loose ore"
-	rPT[23] = "Minerio solto"
-	rExtra[23] = 0
-	rName[24] = "Lockpick"
-	rEN[24] = "Lockpicks"
-	rPT[24] = "Lockpicks"
-	rExtra[24] = 0
-	rName[25] = "Gold"
-	rEN[25] = "Gold"
-	rPT[25] = "Ouro"
-	rExtra[25] = 0
-	rName[26] = "Torch"
-	rEN[26] = "Torches and lights"
-	rPT[26] = "Tochas e luzes"
-	rExtra[26] = 0
-	rName[27] = "MiscOther"
-	rEN[27] = "Other misc items"
-	rPT[27] = "Outros itens diversos"
-	rExtra[27] = 0
-	rName[28] = "Flora"
-	rEN[28] = "Flora (harvest)"
-	rPT[28] = "Flora (colher)"
-	rExtra[28] = 0
-	rName[29] = "OreVein"
-	rEN[29] = "Ore veins"
-	rPT[29] = "Filoes de minerio"
-	rExtra[29] = 0
 	n = 0
-	while n < 30
+	while n < oCat.Length
+		oCat[n] = -1
 		oPick[n] = -1
 		oGlow[n] = -1
-		oColor[n] = -1
 		oMinVal[n] = -1
 		oMinVpw[n] = -1
 		oMinX[n] = -1
 		n += 1
 	endwhile
-	oALKeyToggle = -1
-	oALKeyHold = -1
-	oALPadToggle = -1
-	oALPadHold = -1
-	n = 0
-	while n < pOptKey.Length
-		pOptKey[n] = -1
-		pOptMod[n] = -1
-		n += 1
-	endwhile
+	oLang = -1
+	oView = -1
+	oVisual = -1
+	oAnchorX = -1
+	oAnchorY = -1
+	oSortBy = -1
+	oCorpseGlow = -1
+	oGroup = -1
 EndFunction
 
+; ---------------- nomes ----------------
 string Function VisualName(int v)
 	if v == 1
 		return "Original (QuickLootIE)"
@@ -667,6 +670,15 @@ string Function LangName(int v)
 	return "English"
 EndFunction
 
+string Function ViewName(int v)
+	if v == 1
+		return L("Keyboard and mouse", "Teclado e rato")
+	elseif v == 2
+		return L("Gamepad", "Comando")
+	endif
+	return L("Automatic (last device used)", "Automatico (ultimo dispositivo usado)")
+EndFunction
+
 string Function ModName2(int v)
 	if v == 1
 		return "Shift"
@@ -678,17 +690,21 @@ string Function ModName2(int v)
 	return L("None", "Nenhum")
 EndFunction
 
-string Function ColorName(int v)
+string Function GlowName(int v)
 	if v == 1
-		return L("White", "Branco")
+		return L("Classic (original look)", "Classico (o original)")
 	elseif v == 2
-		return L("Green", "Verde")
+		return L("Gold", "Dourado")
 	elseif v == 3
-		return L("Cyan", "Ciano")
+		return L("White", "Branco")
 	elseif v == 4
+		return L("Green", "Verde")
+	elseif v == 5
+		return L("Cyan", "Ciano")
+	elseif v == 6
 		return L("Red", "Vermelho")
 	endif
-	return L("Gold", "Dourado")
+	return L("Off", "Desligado")
 EndFunction
 
 string Function SortByName(int v)
@@ -718,6 +734,79 @@ string Function AnchorYName(int v)
 		return L("Bottom", "Base")
 	endif
 	return L("Top", "Topo")
+EndFunction
+
+string Function GroupName(int g)
+	if g == 1
+		return L("Armor and jewelry", "Armaduras e joias")
+	elseif g == 2
+		return L("Consumables", "Consumiveis")
+	elseif g == 3
+		return L("Books and keys", "Livros e chaves")
+	elseif g == 4
+		return L("Valuables", "Valiosos")
+	elseif g == 5
+		return L("Other", "Outros")
+	endif
+	return L("Weapons and ammo", "Armas e municao")
+EndFunction
+
+int Function GroupFirst(int g)
+	if g == 1
+		return 5
+	elseif g == 2
+		return 10
+	elseif g == 3
+		return 15
+	elseif g == 4
+		return 19
+	elseif g == 5
+		return 26
+	endif
+	return 0
+EndFunction
+
+int Function GroupLast(int g)
+	if g == 1
+		return 9
+	elseif g == 2
+		return 14
+	elseif g == 3
+		return 18
+	elseif g == 4
+		return 25
+	elseif g == 5
+		return 29
+	endif
+	return 4
+EndFunction
+
+string Function CatSection(int c)
+	if c < 30
+		return "Type." + cName[c]
+	endif
+	return "Category." + cName[c]
+EndFunction
+
+int Function ColorDefault(int c)
+	if c < 30
+		return 2
+	endif
+	return 1
+EndFunction
+
+string Function ExtraKey(int i)
+	if cExtra[i] == 1
+		return "MinArmor"
+	endif
+	return "MinDamage"
+EndFunction
+
+string Function ExtraLabel(int i)
+	if cExtra[i] == 1
+		return L("Minimum armor rating", "Armadura minima")
+	endif
+	return L("Minimum damage", "Dano minimo")
 EndFunction
 
 int Function PadIndex(int mask)
@@ -770,15 +859,7 @@ int Function PadModIndex(int mask)
 	return 0
 EndFunction
 
-Function AddPadRow(int i)
-	pOptKey[i] = AddMenuOption(L(aEN[i], aPT[i]) + " - " + L("gamepad", "comando"), padName[PadIndex(BetterLootingNative.GetInt(pKey[i], 0))])
-	if pMod[i] != ""
-		pOptMod[i] = AddMenuOption(L(aEN[i], aPT[i]) + " - " + L("gamepad modifier", "modificador do comando"), PadModName(BetterLootingNative.GetInt(pMod[i], 0)))
-	else
-		AddEmptyOption()
-	endif
-EndFunction
-
+; ---------------- linhas ----------------
 Function AddToggleRange(int first, int last)
 	int i = first
 	while i <= last
@@ -796,7 +877,7 @@ Function AddSliderRange(int first, int last)
 EndFunction
 
 Function AddKeyRow(int i)
-	aOptKey[i] = AddKeyMapOption(L(aEN[i], aPT[i]), BetterLootingNative.GetInt(aKey[i], 18))
+	aOptKey[i] = AddKeyMapOption(L(aEN[i], aPT[i]), BetterLootingNative.GetInt(aKey[i], 0))
 	if aMod[i] != ""
 		aOptMod[i] = AddMenuOption(L(aEN[i], aPT[i]) + " - " + L("modifier", "modificador"), ModName2(BetterLootingNative.GetInt(aMod[i], 0)))
 	else
@@ -804,215 +885,168 @@ Function AddKeyRow(int i)
 	endif
 EndFunction
 
+Function AddPadRow(int i)
+	pOptKey[i] = AddMenuOption(L(aEN[i], aPT[i]), padName[PadIndex(BetterLootingNative.GetInt(pKey[i], 0))])
+	if pMod[i] != ""
+		pOptMod[i] = AddMenuOption(L(aEN[i], aPT[i]) + " - " + L("modifier", "modificador"), PadModName(BetterLootingNative.GetInt(pMod[i], 0)))
+	else
+		AddEmptyOption()
+	endif
+EndFunction
+
+; ---------------- paginas ----------------
 Event OnPageReset(string a_page)
 	BuildTables()
-	lang = BetterLootingNative.GetInt("iLanguage", 0)
 	SetCursorFillMode(TOP_TO_BOTTOM)
 
-	if a_page == Pages[0]
-		AddHeaderOption(L("Language and look", "Idioma e visual"))
-		oLang = AddMenuOption(L("Language", "Idioma"), LangName(lang))
-		oVisual = AddMenuOption(L("Loot window look", "Visual da janela de loot"), VisualName(BetterLootingNative.GetInt("iVisual", 0)))
-		AddHeaderOption(L("Behavior", "Comportamento"))
-		AddToggleRange(0, 4)
-		AddHeaderOption(L("Sorting", "Ordenacao"))
-		AddToggleRange(9, 9)
-		oSortBy = AddMenuOption(L("Sort by", "Ordenar por"), SortByName(BetterLootingNative.GetInt("iSortBy", 0)))
-		AddToggleRange(10, 11)
-	elseif a_page == Pages[1]
-		AddHeaderOption(L("Size and lines", "Tamanho e linhas"))
-		AddSliderRange(0, 3)
-		AddHeaderOption(L("Position", "Posicao"))
-		oAnchorX = AddMenuOption(L("Horizontal anchor", "Ancora horizontal"), AnchorXName(BetterLootingNative.GetInt("iAnchorX", 0)))
-		oAnchorY = AddMenuOption(L("Vertical anchor", "Ancora vertical"), AnchorYName(BetterLootingNative.GetInt("iAnchorY", 0)))
-		AddSliderRange(4, 5)
-		AddHeaderOption(L("Opacity", "Opacidade"))
-		AddSliderRange(6, 7)
-		AddHeaderOption(L("Columns and icons", "Colunas e icones"))
-		AddToggleRange(5, 8)
-	elseif a_page == Pages[2]
-		SetCursorFillMode(LEFT_TO_RIGHT)
-		AddHeaderOption(L("Loot window keys", "Teclas da janela de loot"))
-		AddHeaderOption(L("Modifiers", "Modificadores"))
-		int i = 0
-		while i < 7
-			AddKeyRow(i)
-			i += 1
-		endwhile
-		AddHeaderOption(L("Timing", "Tempos"))
-		AddHeaderOption("")
-		AddSliderRange(8, 8)
-		AddEmptyOption()
-		AddHeaderOption(L("Area scan (outside the loot window)", "Varrimento (fora da janela de loot)"))
-		AddHeaderOption("")
-		AddKeyRow(7)
-		AddSliderRange(10, 10)
-		AddHeaderOption(L("Gamepad (loot window open)", "Comando (janela de loot aberta)"))
-		AddHeaderOption(L("Gamepad modifiers", "Modificadores do comando"))
-		i = 0
-		while i < 7
-			AddPadRow(i)
-			i += 1
-		endwhile
-		AddHeaderOption(L("Area scan on the gamepad", "Varrimento no comando"))
-		AddHeaderOption("")
-		AddPadRow(7)
-	elseif a_page == Pages[3]
-		AddHeaderOption(L("Crosshair highlight", "Realce na mira"))
-		AddToggleRange(12, 12)
-		oHLColor = AddMenuOption(L("Highlight color", "Cor do realce"), ColorName(BetterLootingNative.GetInt("iHLColor", 0)))
-		AddToggleRange(13, 14)
-		AddSliderRange(9, 9)
-		AddSliderRange(15, 15)
-		AddHeaderOption(L("Object types", "Tipos de objeto"))
-		AddToggleRange(15, 30)
-		AddHeaderOption(L("Area scan", "Varrimento por raio"))
-		AddToggleRange(31, 31)
-		AddSliderRange(11, 13)
-		AddHeaderOption(L("Lootable corpses", "Cadaveres com loot"))
-		AddToggleRange(32, 33)
-		AddToggleRange(40, 40)
-		oHLCorpseColor = AddMenuOption(L("Corpse color", "Cor dos cadaveres"), ColorName(BetterLootingNative.GetInt("iHLCorpseColor", 2)))
-		AddSliderRange(14, 14)
-		AddHeaderOption(L("Corpse loot filters", "Filtros do loot dos cadaveres"))
-		AddToggleRange(34, 39)
-		AddSliderRange(16, 16)
-	elseif a_page == Pages[4]
-		AddHeaderOption(L("Auto-loot", "Apanhar automatico"))
-		AddToggleRange(41, 42)
-		AddSliderRange(17, 20)
-		AddHeaderOption(L("Activation (0 / None = off)", "Ativacao (0 / Nenhum = desligado)"))
-		oALKeyToggle = AddKeyMapOption(L("Toggle key (press to turn on/off)", "Tecla de ligar/desligar"), BetterLootingNative.GetInt("iALToggleKey", 0))
-		oALKeyHold = AddKeyMapOption(L("Hold key (works while pressed)", "Tecla para manter premida"), BetterLootingNative.GetInt("iALHoldKey", 0))
-		oALPadToggle = AddMenuOption(L("Gamepad toggle button", "Botao do comando: ligar/desligar"), padName[PadIndex(BetterLootingNative.GetInt("iALPadToggle", 0))])
-		oALPadHold = AddMenuOption(L("Gamepad hold button", "Botao do comando: manter premido"), padName[PadIndex(BetterLootingNative.GetInt("iALPadHold", 0))])
-	elseif a_page == Pages[5]
-		SetCursorFillMode(LEFT_TO_RIGHT)
-		AddHeaderOption(L("Pick up", "Apanhar"))
-		AddHeaderOption(L("Glow", "Brilho"))
-		int r = 0
-		while r < 30
-			oPick[r] = AddToggleOption(L(rEN[r], rPT[r]) + " - " + L("pick up", "apanhar"), BetterLootingNative.GetRule("Type." + rName[r], "Pick", 0) != 0)
-			oGlow[r] = AddToggleOption(L(rEN[r], rPT[r]) + " - " + L("glow", "brilho"), BetterLootingNative.GetRule("Type." + rName[r], "Glow", 0) != 0)
-			r += 1
-		endwhile
-	elseif a_page == Pages[6]
-		AddHeaderOption(L("Glow color per type", "Cor do brilho por tipo"))
-		int c = 0
-		while c < 30
-			oColor[c] = AddMenuOption(L(rEN[c], rPT[c]), ColorName(BetterLootingNative.GetRule("Type." + rName[c], "Color", 0)))
-			c += 1
-		endwhile
-	elseif a_page == Pages[7]
-		SetCursorFillMode(LEFT_TO_RIGHT)
-		AddHeaderOption(L("Minimum value / value per weight", "Valor minimo / valor por peso"))
-		AddHeaderOption(L("Minimum armor rating / damage", "Armadura minima / dano minimo"))
-		int s = 0
-		while s < 28
-			oMinVal[s] = AddSliderOption(L(rEN[s], rPT[s]) + " - " + L("min value", "valor min."), BetterLootingNative.GetRule("Type." + rName[s], "MinValue", 0) as float, "{0}")
-			oMinVpw[s] = AddSliderOption(L(rEN[s], rPT[s]) + " - " + L("min value/weight", "valor/peso min."), BetterLootingNative.GetRule("Type." + rName[s], "MinValuePerWeight", 0) as float, "{0}")
-			if rExtra[s] != 0
-				oMinX[s] = AddSliderOption(L(rEN[s], rPT[s]) + " - " + ExtraLabel(s), BetterLootingNative.GetRule("Type." + rName[s], ExtraKey(s), 0) as float, "{0}")
-				AddEmptyOption()
-			endif
-			s += 1
-		endwhile
+	int pg = PageIndex(a_page)
+	if pg == 0
+		DrawGeneral()
+	elseif pg == 1
+		DrawControls()
+	elseif pg == 2
+		DrawHighlight()
+	elseif pg == 3
+		DrawAutoLoot()
+	elseif pg == 4
+		DrawCorpses()
 	endif
 EndEvent
 
-int Function FindToggle(int a_option)
-	int i = 0
-	while i < tOpt.Length
-		if tOpt[i] == a_option
-			return i
-		endif
-		i += 1
-	endwhile
-	return -1
+Function DrawGeneral()
+	AddHeaderOption(L("Language and look", "Idioma e visual"))
+	oLang = AddMenuOption(L("Language", "Idioma"), LangName(lang))
+	oView = AddMenuOption(L("Controls shown in the menu", "Controlos mostrados no menu"), ViewName(BetterLootingNative.GetInt("iControlsView", 0)))
+	oVisual = AddMenuOption(L("Loot window look", "Visual da janela de loot"), VisualName(BetterLootingNative.GetInt("iVisual", 0)))
+	AddHeaderOption(L("Behavior", "Comportamento"))
+	AddToggleRange(0, 4)
+	AddHeaderOption(L("Sorting", "Ordenacao"))
+	AddToggleRange(9, 9)
+	oSortBy = AddMenuOption(L("Sort by", "Ordenar por"), SortByName(BetterLootingNative.GetInt("iSortBy", 0)))
+	AddToggleRange(9 + 1, 11)
+	AddHeaderOption(L("Window size and lines", "Tamanho e linhas da janela"))
+	AddSliderRange(0, 3)
+	AddHeaderOption(L("Window position", "Posicao da janela"))
+	oAnchorX = AddMenuOption(L("Horizontal anchor", "Ancora horizontal"), AnchorXName(BetterLootingNative.GetInt("iAnchorX", 0)))
+	oAnchorY = AddMenuOption(L("Vertical anchor", "Ancora vertical"), AnchorYName(BetterLootingNative.GetInt("iAnchorY", 0)))
+	AddSliderRange(4, 5)
+	AddHeaderOption(L("Window opacity", "Opacidade da janela"))
+	AddSliderRange(6, 7)
+	AddHeaderOption(L("Columns and icons", "Colunas e icones"))
+	AddToggleRange(5, 8)
 EndFunction
 
-int Function FindSlider(int a_option)
-	int i = 0
-	while i < sOpt.Length
-		if sOpt[i] == a_option
-			return i
+Function DrawControls()
+	int view = BetterLootingNative.GetInt("iControlsView", 0)
+	if view == 0
+		view = 1
+		if BetterLootingNative.UsingGamepad() == 1
+			view = 2
 		endif
-		i += 1
-	endwhile
-	return -1
-EndFunction
-
-int Function FindKey(int a_option)
-	int i = 0
-	while i < aOptKey.Length
-		if aOptKey[i] == a_option
-			return i
-		endif
-		i += 1
-	endwhile
-	return -1
-EndFunction
-
-int Function FindPadKey(int a_option)
-	int i = 0
-	while i < pOptKey.Length
-		if pOptKey[i] == a_option
-			return i
-		endif
-		i += 1
-	endwhile
-	return -1
-EndFunction
-
-int Function FindPadMod(int a_option)
-	int i = 0
-	while i < pOptMod.Length
-		if pOptMod[i] == a_option
-			return i
-		endif
-		i += 1
-	endwhile
-	return -1
-EndFunction
-
-int Function FindMod(int a_option)
-	int i = 0
-	while i < aOptMod.Length
-		if aOptMod[i] == a_option
-			return i
-		endif
-		i += 1
-	endwhile
-	return -1
-EndFunction
-
-Function SetKey(string a_key, int a_option, int a_code)
-	int code = a_code
-	if code < 1
-		code = BetterLootingNative.GetDefault(a_key, 1)
 	endif
-	BetterLootingNative.SetInt(a_key, code)
-	SetKeyMapOptionValue(a_option, code)
-EndFunction
 
-string Function ExtraKey(int i)
-	if rExtra[i] == 1
-		return "MinArmor"
+	SetCursorFillMode(LEFT_TO_RIGHT)
+	if view == 2
+		AddHeaderOption(L("Gamepad: loot window", "Comando: janela de loot"))
+		AddHeaderOption(L("Modifiers", "Modificadores"))
+		int p = 0
+		while p < 7
+			AddPadRow(p)
+			p += 1
+		endwhile
+		AddHeaderOption(L("Area scan", "Varrimento"))
+		AddHeaderOption("")
+		AddPadRow(7)
+		AddHeaderOption(L("Auto-loot activation", "Ativacao do apanhar automatico"))
+		AddHeaderOption("")
+		AddPadRow(8)
+		AddPadRow(9)
+	else
+		AddHeaderOption(L("Keyboard and mouse: loot window", "Teclado e rato: janela de loot"))
+		AddHeaderOption(L("Modifiers", "Modificadores"))
+		int k = 0
+		while k < 7
+			AddKeyRow(k)
+			k += 1
+		endwhile
+		AddHeaderOption(L("Area scan", "Varrimento"))
+		AddHeaderOption("")
+		AddKeyRow(7)
+		AddHeaderOption(L("Auto-loot activation", "Ativacao do apanhar automatico"))
+		AddHeaderOption("")
+		AddKeyRow(8)
+		AddKeyRow(9)
 	endif
-	return "MinDamage"
+	AddHeaderOption(L("Timing", "Tempos"))
+	AddHeaderOption("")
+	AddSliderRange(8, 8)
+	AddSliderRange(10, 10)
+	AddSliderRange(20, 20)
+	AddEmptyOption()
 EndFunction
 
-string Function ExtraLabel(int i)
-	if rExtra[i] == 1
-		return L("min armor", "armadura min.")
-	endif
-	return L("min damage", "dano min.")
+Function DrawHighlight()
+	AddHeaderOption(L("Crosshair highlight", "Realce na mira"))
+	AddToggleRange(12, 14)
+	AddSliderRange(9, 9)
+	AddSliderRange(15, 15)
+	AddHeaderOption(L("Area scan", "Varrimento por raio"))
+	AddToggleRange(15, 15)
+	AddSliderRange(11, 13)
+	AddHeaderOption(L("Glow color by category (crosshair, area scan and auto-loot)", "Cor do brilho por categoria (mira, varrimento e apanhar automatico)"))
+	int c = 0
+	while c < 34
+		oCat[c] = AddMenuOption(L(cEN[c], cPT[c]), GlowName(BetterLootingNative.GetRule(CatSection(c), "GlowColor", 0)))
+		c += 1
+	endwhile
 EndFunction
 
-string Function RuleSection(int i)
-	return "Type." + rName[i]
+Function DrawAutoLoot()
+	SetCursorFillMode(LEFT_TO_RIGHT)
+	AddHeaderOption(L("Auto-loot", "Apanhar automatico"))
+	AddHeaderOption("")
+	AddToggleRange(16, 17)
+	AddSliderRange(17, 18)
+	AddSliderRange(19, 19)
+	AddEmptyOption()
+	AddTextOption(L("Keys and buttons: see the Controls page.", "Teclas e botoes: ver a pagina Controlos."), "")
+	AddTextOption(L("Glow colors: see the Highlight page.", "Cores do brilho: ver a pagina Realce."), "")
+	AddHeaderOption(L("Rules by group", "Regras por grupo"))
+	AddHeaderOption("")
+	oGroup = AddMenuOption(L("Group", "Grupo"), GroupName(alGroup))
+	AddEmptyOption()
+
+	int i = GroupFirst(alGroup)
+	int last = GroupLast(alGroup)
+	while i <= last
+		AddHeaderOption(L(cEN[i], cPT[i]))
+		AddHeaderOption("")
+		oPick[i] = AddToggleOption(L("Pick up", "Apanhar"), BetterLootingNative.GetRule(CatSection(i), "Pick", 0) != 0)
+		oGlow[i] = AddToggleOption(L("Glow", "Brilho"), BetterLootingNative.GetRule(CatSection(i), "Glow", 0) != 0)
+		if i < 28
+			oMinVal[i] = AddSliderOption(L("Minimum value", "Valor minimo"), BetterLootingNative.GetRule(CatSection(i), "MinValue", 0) as float, "{0}")
+			oMinVpw[i] = AddSliderOption(L("Minimum value per weight", "Valor por peso minimo"), BetterLootingNative.GetRule(CatSection(i), "MinValuePerWeight", 0) as float, "{0}")
+			if cExtra[i] != 0
+				oMinX[i] = AddSliderOption(ExtraLabel(i), BetterLootingNative.GetRule(CatSection(i), ExtraKey(i), 0) as float, "{0}")
+				AddEmptyOption()
+			endif
+		endif
+		i += 1
+	endwhile
 EndFunction
 
+Function DrawCorpses()
+	AddHeaderOption(L("Lootable corpses", "Cadaveres com loot"))
+	AddToggleRange(18, 18)
+	oCorpseGlow = AddMenuOption(L("Corpse glow", "Brilho dos cadaveres"), GlowName(BetterLootingNative.GetInt("iHLCorpseGlow", 4)))
+	AddSliderRange(14, 14)
+	AddToggleRange(19, 20)
+	AddHeaderOption(L("Corpse loot filters", "Filtros do loot dos cadaveres"))
+	AddToggleRange(21, 26)
+	AddSliderRange(16, 16)
+EndFunction
+
+; ---------------- procura de opcoes ----------------
 int Function FindIn(int[] arr, int a_option)
 	int i = 0
 	while i < arr.Length
@@ -1024,211 +1058,27 @@ int Function FindIn(int[] arr, int a_option)
 	return -1
 EndFunction
 
+Function SetKey(string a_key, int a_option, int a_code)
+	int code = a_code
+	if code < 1
+		code = BetterLootingNative.GetDefault(a_key, 0)
+	endif
+	BetterLootingNative.SetInt(a_key, code)
+	SetKeyMapOptionValue(a_option, code)
+EndFunction
+
 Function ToggleRule(int i, string key, int a_option)
 	int v = 1
-	if BetterLootingNative.GetRule(RuleSection(i), key, 0) != 0
+	if BetterLootingNative.GetRule(CatSection(i), key, 0) != 0
 		v = 0
 	endif
-	BetterLootingNative.SetRule(RuleSection(i), key, v)
+	BetterLootingNative.SetRule(CatSection(i), key, v)
 	SetToggleOptionValue(a_option, v != 0)
 EndFunction
 
-bool Function ResetAutoOption(int a_option)
-	int i = FindIn(oPick, a_option)
-	if i >= 0
-		BetterLootingNative.SetRule(RuleSection(i), "Pick", 0)
-		SetToggleOptionValue(a_option, false)
-		return true
-	endif
-	i = FindIn(oGlow, a_option)
-	if i >= 0
-		BetterLootingNative.SetRule(RuleSection(i), "Glow", 0)
-		SetToggleOptionValue(a_option, false)
-		return true
-	endif
-	i = FindIn(oColor, a_option)
-	if i >= 0
-		BetterLootingNative.SetRule(RuleSection(i), "Color", 0)
-		SetMenuOptionValue(a_option, ColorName(0))
-		return true
-	endif
-	i = FindIn(oMinVal, a_option)
-	if i >= 0
-		BetterLootingNative.SetRule(RuleSection(i), "MinValue", 0)
-		SetSliderOptionValue(a_option, 0.0, "{0}")
-		return true
-	endif
-	i = FindIn(oMinVpw, a_option)
-	if i >= 0
-		BetterLootingNative.SetRule(RuleSection(i), "MinValuePerWeight", 0)
-		SetSliderOptionValue(a_option, 0.0, "{0}")
-		return true
-	endif
-	i = FindIn(oMinX, a_option)
-	if i >= 0
-		BetterLootingNative.SetRule(RuleSection(i), ExtraKey(i), 0)
-		SetSliderOptionValue(a_option, 0.0, "{0}")
-		return true
-	endif
-	if a_option == oALKeyToggle
-		SetKey("iALToggleKey", a_option, 0)
-		return true
-	elseif a_option == oALKeyHold
-		SetKey("iALHoldKey", a_option, 0)
-		return true
-	elseif a_option == oALPadToggle
-		BetterLootingNative.SetInt("iALPadToggle", 0)
-		SetMenuOptionValue(a_option, padName[0])
-		return true
-	elseif a_option == oALPadHold
-		BetterLootingNative.SetInt("iALPadHold", 0)
-		SetMenuOptionValue(a_option, padName[0])
-		return true
-	endif
-	return false
-EndFunction
-
-bool Function AutoSliderOpen(int a_option)
-	int i = FindIn(oMinVal, a_option)
-	if i >= 0
-		SetSliderDialogStartValue(BetterLootingNative.GetRule(RuleSection(i), "MinValue", 0) as float)
-		SetSliderDialogDefaultValue(0.0)
-		SetSliderDialogRange(0.0, 5000.0)
-		SetSliderDialogInterval(10.0)
-		return true
-	endif
-	i = FindIn(oMinVpw, a_option)
-	if i >= 0
-		SetSliderDialogStartValue(BetterLootingNative.GetRule(RuleSection(i), "MinValuePerWeight", 0) as float)
-		SetSliderDialogDefaultValue(0.0)
-		SetSliderDialogRange(0.0, 500.0)
-		SetSliderDialogInterval(5.0)
-		return true
-	endif
-	i = FindIn(oMinX, a_option)
-	if i >= 0
-		SetSliderDialogStartValue(BetterLootingNative.GetRule(RuleSection(i), ExtraKey(i), 0) as float)
-		SetSliderDialogDefaultValue(0.0)
-		if rExtra[i] == 1
-			SetSliderDialogRange(0.0, 200.0)
-		else
-			SetSliderDialogRange(0.0, 300.0)
-		endif
-		SetSliderDialogInterval(5.0)
-		return true
-	endif
-	return false
-EndFunction
-
-bool Function AutoSliderAccept(int a_option, float a_value)
-	int i = FindIn(oMinVal, a_option)
-	if i >= 0
-		BetterLootingNative.SetRule(RuleSection(i), "MinValue", a_value as int)
-		SetSliderOptionValue(a_option, a_value, "{0}")
-		return true
-	endif
-	i = FindIn(oMinVpw, a_option)
-	if i >= 0
-		BetterLootingNative.SetRule(RuleSection(i), "MinValuePerWeight", a_value as int)
-		SetSliderOptionValue(a_option, a_value, "{0}")
-		return true
-	endif
-	i = FindIn(oMinX, a_option)
-	if i >= 0
-		BetterLootingNative.SetRule(RuleSection(i), ExtraKey(i), a_value as int)
-		SetSliderOptionValue(a_option, a_value, "{0}")
-		return true
-	endif
-	return false
-EndFunction
-
-bool Function AutoMenuOpen(int a_option)
-	string[] opts
-	int i = FindIn(oColor, a_option)
-	if i >= 0
-		opts = new string[5]
-		opts[0] = ColorName(0)
-		opts[1] = ColorName(1)
-		opts[2] = ColorName(2)
-		opts[3] = ColorName(3)
-		opts[4] = ColorName(4)
-		SetMenuDialogOptions(opts)
-		SetMenuDialogStartIndex(BetterLootingNative.GetRule(RuleSection(i), "Color", 0))
-		SetMenuDialogDefaultIndex(0)
-		return true
-	endif
-	if a_option == oALPadToggle || a_option == oALPadHold
-		opts = new string[17]
-		int j = 0
-		while j < 17
-			opts[j] = padName[j]
-			j += 1
-		endwhile
-		SetMenuDialogOptions(opts)
-		if a_option == oALPadToggle
-			SetMenuDialogStartIndex(PadIndex(BetterLootingNative.GetInt("iALPadToggle", 0)))
-		else
-			SetMenuDialogStartIndex(PadIndex(BetterLootingNative.GetInt("iALPadHold", 0)))
-		endif
-		SetMenuDialogDefaultIndex(0)
-		return true
-	endif
-	return false
-EndFunction
-
-bool Function AutoMenuAccept(int a_option, int a_index)
-	int i = FindIn(oColor, a_option)
-	if i >= 0
-		BetterLootingNative.SetRule(RuleSection(i), "Color", a_index)
-		SetMenuOptionValue(a_option, ColorName(a_index))
-		return true
-	endif
-	if a_option == oALPadToggle
-		BetterLootingNative.SetInt("iALPadToggle", padMask[a_index])
-		SetMenuOptionValue(a_option, padName[a_index])
-		return true
-	elseif a_option == oALPadHold
-		BetterLootingNative.SetInt("iALPadHold", padMask[a_index])
-		SetMenuOptionValue(a_option, padName[a_index])
-		return true
-	endif
-	return false
-EndFunction
-
-bool Function AutoHighlight(int a_option)
-	if a_option == oALKeyToggle || a_option == oALPadToggle
-		SetInfoText(L("One press turns auto-loot on or off. It needs the Auto-loot option turned on.", "Um toque liga ou desliga o apanhar automatico. Precisa da opcao Apanhar automatico ligada."))
-		return true
-	elseif a_option == oALKeyHold || a_option == oALPadHold
-		SetInfoText(L("Auto-loot works while you hold this key or button.", "O apanhar automatico funciona enquanto mantiveres esta tecla ou botao premido."))
-		return true
-	endif
-	int i = FindIn(oPick, a_option)
-	if i >= 0
-		SetInfoText(L("Pick up this type by itself. Never touches anything owned by someone, corpses or containers. Books open when picked up.", "Apanhar este tipo sozinho. Nunca toca no que tem dono, em cadaveres nem em contentores. Os livros abrem ao serem apanhados."))
-		return true
-	endif
-	i = FindIn(oGlow, a_option)
-	if i >= 0
-		SetInfoText(L("Make this type glow when it is near you and passes the limits.", "Dar brilho a este tipo quando esta perto e passa nos limiares."))
-		return true
-	endif
-	i = FindIn(oMinVal, a_option)
-	if i < 0
-		i = FindIn(oMinVpw, a_option)
-	endif
-	if i < 0
-		i = FindIn(oMinX, a_option)
-	endif
-	if i >= 0
-		SetInfoText(L("0 = off. All the limits of the type must be met. Name filters and forbid lists are in BetterLooting_AutoLoot.ini.", "0 = desligado. Todos os limiares do tipo tem de ser cumpridos. Os filtros de nome e as listas de proibicao estao no BetterLooting_AutoLoot.ini."))
-		return true
-	endif
-	return false
-EndFunction
-
+; ---------------- eventos ----------------
 Event OnOptionSelect(int a_option)
-	int i = FindToggle(a_option)
+	int i = FindIn(tOpt, a_option)
 	if i >= 0
 		int v = 1
 		if BetterLootingNative.GetInt(tKey[i], 0) != 0
@@ -1250,47 +1100,80 @@ Event OnOptionSelect(int a_option)
 EndEvent
 
 Event OnOptionDefault(int a_option)
-	if ResetAutoOption(a_option)
-		return
-	endif
-	int i = FindToggle(a_option)
+	int i = FindIn(tOpt, a_option)
 	if i >= 0
 		int d = BetterLootingNative.GetDefault(tKey[i], 0)
 		BetterLootingNative.SetInt(tKey[i], d)
 		SetToggleOptionValue(a_option, d != 0)
 		return
 	endif
-	i = FindSlider(a_option)
+	i = FindIn(sOpt, a_option)
 	if i >= 0
 		int ds = BetterLootingNative.GetDefault(sKey[i], 0)
 		BetterLootingNative.SetInt(sKey[i], ds)
 		SetSliderOptionValue(a_option, ds as float, sFmt[i])
 		return
 	endif
-	i = FindKey(a_option)
+	i = FindIn(aOptKey, a_option)
 	if i >= 0
 		SetKey(aKey[i], a_option, 0)
 		return
 	endif
-	i = FindPadKey(a_option)
+	i = FindIn(aOptMod, a_option)
+	if i >= 0
+		int dm = BetterLootingNative.GetDefault(aMod[i], 0)
+		BetterLootingNative.SetInt(aMod[i], dm)
+		SetMenuOptionValue(a_option, ModName2(dm))
+		return
+	endif
+	i = FindIn(pOptKey, a_option)
 	if i >= 0
 		int dpk = BetterLootingNative.GetDefault(pKey[i], 0)
 		BetterLootingNative.SetInt(pKey[i], dpk)
 		SetMenuOptionValue(a_option, padName[PadIndex(dpk)])
 		return
 	endif
-	i = FindPadMod(a_option)
+	i = FindIn(pOptMod, a_option)
 	if i >= 0
 		int dpm = BetterLootingNative.GetDefault(pMod[i], 0)
 		BetterLootingNative.SetInt(pMod[i], dpm)
 		SetMenuOptionValue(a_option, PadModName(dpm))
 		return
 	endif
-	i = FindMod(a_option)
+	i = FindIn(oCat, a_option)
 	if i >= 0
-		int dm = BetterLootingNative.GetDefault(aMod[i], 0)
-		BetterLootingNative.SetInt(aMod[i], dm)
-		SetMenuOptionValue(a_option, ModName2(dm))
+		BetterLootingNative.SetRule(CatSection(i), "GlowColor", ColorDefault(i))
+		SetMenuOptionValue(a_option, GlowName(ColorDefault(i)))
+		return
+	endif
+	i = FindIn(oPick, a_option)
+	if i >= 0
+		BetterLootingNative.SetRule(CatSection(i), "Pick", 0)
+		SetToggleOptionValue(a_option, false)
+		return
+	endif
+	i = FindIn(oGlow, a_option)
+	if i >= 0
+		BetterLootingNative.SetRule(CatSection(i), "Glow", 0)
+		SetToggleOptionValue(a_option, false)
+		return
+	endif
+	i = FindIn(oMinVal, a_option)
+	if i >= 0
+		BetterLootingNative.SetRule(CatSection(i), "MinValue", 0)
+		SetSliderOptionValue(a_option, 0.0, "{0}")
+		return
+	endif
+	i = FindIn(oMinVpw, a_option)
+	if i >= 0
+		BetterLootingNative.SetRule(CatSection(i), "MinValuePerWeight", 0)
+		SetSliderOptionValue(a_option, 0.0, "{0}")
+		return
+	endif
+	i = FindIn(oMinX, a_option)
+	if i >= 0
+		BetterLootingNative.SetRule(CatSection(i), ExtraKey(i), 0)
+		SetSliderOptionValue(a_option, 0.0, "{0}")
 		return
 	endif
 	if a_option == oAnchorX
@@ -1302,60 +1185,110 @@ Event OnOptionDefault(int a_option)
 	elseif a_option == oSortBy
 		BetterLootingNative.SetInt("iSortBy", 0)
 		SetMenuOptionValue(a_option, SortByName(0))
-	elseif a_option == oHLColor
-		BetterLootingNative.SetInt("iHLColor", 0)
-		SetMenuOptionValue(a_option, ColorName(0))
-	elseif a_option == oHLCorpseColor
-		BetterLootingNative.SetInt("iHLCorpseColor", 2)
-		SetMenuOptionValue(a_option, ColorName(2))
+	elseif a_option == oCorpseGlow
+		BetterLootingNative.SetInt("iHLCorpseGlow", 4)
+		SetMenuOptionValue(a_option, GlowName(4))
 	elseif a_option == oVisual
 		BetterLootingNative.SetInt("iVisual", 0)
 		BetterLootingNative.ApplyVisual()
 		SetMenuOptionValue(a_option, VisualName(0))
+	elseif a_option == oView
+		BetterLootingNative.SetInt("iControlsView", 0)
+		ForcePageReset()
+	elseif a_option == oGroup
+		alGroup = 0
+		ForcePageReset()
 	elseif a_option == oLang
 		BetterLootingNative.SetInt("iLanguage", 0)
 		lang = 0
+		BuildPages()
 		ForcePageReset()
 	endif
 EndEvent
 
 Event OnOptionSliderOpen(int a_option)
-	if AutoSliderOpen(a_option)
-		return
-	endif
-	int i = FindSlider(a_option)
+	int i = FindIn(sOpt, a_option)
 	if i >= 0
 		SetSliderDialogStartValue(BetterLootingNative.GetInt(sKey[i], 0) as float)
 		SetSliderDialogDefaultValue(BetterLootingNative.GetDefault(sKey[i], 0) as float)
 		SetSliderDialogRange(sMin[i], sMax[i])
 		SetSliderDialogInterval(sStep[i])
+		return
+	endif
+	i = FindIn(oMinVal, a_option)
+	if i >= 0
+		SetSliderDialogStartValue(BetterLootingNative.GetRule(CatSection(i), "MinValue", 0) as float)
+		SetSliderDialogDefaultValue(0.0)
+		SetSliderDialogRange(0.0, 5000.0)
+		SetSliderDialogInterval(10.0)
+		return
+	endif
+	i = FindIn(oMinVpw, a_option)
+	if i >= 0
+		SetSliderDialogStartValue(BetterLootingNative.GetRule(CatSection(i), "MinValuePerWeight", 0) as float)
+		SetSliderDialogDefaultValue(0.0)
+		SetSliderDialogRange(0.0, 500.0)
+		SetSliderDialogInterval(5.0)
+		return
+	endif
+	i = FindIn(oMinX, a_option)
+	if i >= 0
+		SetSliderDialogStartValue(BetterLootingNative.GetRule(CatSection(i), ExtraKey(i), 0) as float)
+		SetSliderDialogDefaultValue(0.0)
+		if cExtra[i] == 1
+			SetSliderDialogRange(0.0, 200.0)
+		else
+			SetSliderDialogRange(0.0, 300.0)
+		endif
+		SetSliderDialogInterval(5.0)
 	endif
 EndEvent
 
 Event OnOptionSliderAccept(int a_option, float a_value)
-	if AutoSliderAccept(a_option, a_value)
-		return
-	endif
-	int i = FindSlider(a_option)
+	int i = FindIn(sOpt, a_option)
 	if i >= 0
 		BetterLootingNative.SetInt(sKey[i], a_value as int)
 		SetSliderOptionValue(a_option, a_value, sFmt[i])
+		return
+	endif
+	i = FindIn(oMinVal, a_option)
+	if i >= 0
+		BetterLootingNative.SetRule(CatSection(i), "MinValue", a_value as int)
+		SetSliderOptionValue(a_option, a_value, "{0}")
+		return
+	endif
+	i = FindIn(oMinVpw, a_option)
+	if i >= 0
+		BetterLootingNative.SetRule(CatSection(i), "MinValuePerWeight", a_value as int)
+		SetSliderOptionValue(a_option, a_value, "{0}")
+		return
+	endif
+	i = FindIn(oMinX, a_option)
+	if i >= 0
+		BetterLootingNative.SetRule(CatSection(i), ExtraKey(i), a_value as int)
+		SetSliderOptionValue(a_option, a_value, "{0}")
 	endif
 EndEvent
 
 Event OnOptionMenuOpen(int a_option)
-	if AutoMenuOpen(a_option)
-		return
-	endif
 	string[] opts
 	int cur = 0
 	int dflt = 0
-	int pk = FindPadKey(a_option)
-	int pm = FindPadMod(a_option)
-	int k = FindMod(a_option)
-	if pk >= 0
+	int j = 0
+	int k = FindIn(aOptMod, a_option)
+	int pk = FindIn(pOptKey, a_option)
+	int pm = FindIn(pOptMod, a_option)
+	int c = FindIn(oCat, a_option)
+	if k >= 0
+		opts = new string[4]
+		opts[0] = ModName2(0)
+		opts[1] = ModName2(1)
+		opts[2] = ModName2(2)
+		opts[3] = ModName2(3)
+		cur = BetterLootingNative.GetInt(aMod[k], 0)
+		dflt = BetterLootingNative.GetDefault(aMod[k], 0)
+	elseif pk >= 0
 		opts = new string[17]
-		int j = 0
 		while j < 17
 			opts[j] = padName[j]
 			j += 1
@@ -1371,19 +1304,30 @@ Event OnOptionMenuOpen(int a_option)
 		opts[4] = PadModName(10)
 		cur = PadModIndex(BetterLootingNative.GetInt(pMod[pm], 0))
 		dflt = PadModIndex(BetterLootingNative.GetDefault(pMod[pm], 0))
-	elseif k >= 0
-		opts = new string[4]
-		opts[0] = ModName2(0)
-		opts[1] = ModName2(1)
-		opts[2] = ModName2(2)
-		opts[3] = ModName2(3)
-		cur = BetterLootingNative.GetInt(aMod[k], 0)
-		dflt = BetterLootingNative.GetDefault(aMod[k], 0)
+	elseif c >= 0 || a_option == oCorpseGlow
+		opts = new string[7]
+		while j < 7
+			opts[j] = GlowName(j)
+			j += 1
+		endwhile
+		if c >= 0
+			cur = BetterLootingNative.GetRule(CatSection(c), "GlowColor", 0)
+			dflt = ColorDefault(c)
+		else
+			cur = BetterLootingNative.GetInt("iHLCorpseGlow", 4)
+			dflt = 4
+		endif
 	elseif a_option == oLang
 		opts = new string[2]
 		opts[0] = "English"
 		opts[1] = "Portugues"
 		cur = lang
+	elseif a_option == oView
+		opts = new string[3]
+		opts[0] = ViewName(0)
+		opts[1] = ViewName(1)
+		opts[2] = ViewName(2)
+		cur = BetterLootingNative.GetInt("iControlsView", 0)
 	elseif a_option == oVisual
 		opts = new string[2]
 		opts[0] = VisualName(0)
@@ -1408,23 +1352,13 @@ Event OnOptionMenuOpen(int a_option)
 		opts[2] = SortByName(2)
 		opts[3] = SortByName(3)
 		cur = BetterLootingNative.GetInt("iSortBy", 0)
-	elseif a_option == oHLColor
-		opts = new string[5]
-		opts[0] = ColorName(0)
-		opts[1] = ColorName(1)
-		opts[2] = ColorName(2)
-		opts[3] = ColorName(3)
-		opts[4] = ColorName(4)
-		cur = BetterLootingNative.GetInt("iHLColor", 0)
-	elseif a_option == oHLCorpseColor
-		opts = new string[5]
-		opts[0] = ColorName(0)
-		opts[1] = ColorName(1)
-		opts[2] = ColorName(2)
-		opts[3] = ColorName(3)
-		opts[4] = ColorName(4)
-		cur = BetterLootingNative.GetInt("iHLCorpseColor", 2)
-		dflt = 2
+	elseif a_option == oGroup
+		opts = new string[6]
+		while j < 6
+			opts[j] = GroupName(j)
+			j += 1
+		endwhile
+		cur = alGroup
 	else
 		return
 	endif
@@ -1437,24 +1371,32 @@ Event OnOptionMenuAccept(int a_option, int a_index)
 	if a_index < 0
 		return
 	endif
-	if AutoMenuAccept(a_option, a_index)
-		return
-	endif
-	int pk = FindPadKey(a_option)
-	int pm = FindPadMod(a_option)
-	int k = FindMod(a_option)
-	if pk >= 0
+	int k = FindIn(aOptMod, a_option)
+	int pk = FindIn(pOptKey, a_option)
+	int pm = FindIn(pOptMod, a_option)
+	int c = FindIn(oCat, a_option)
+	if k >= 0
+		BetterLootingNative.SetInt(aMod[k], a_index)
+		SetMenuOptionValue(a_option, ModName2(a_index))
+	elseif pk >= 0
 		BetterLootingNative.SetInt(pKey[pk], padMask[a_index])
 		SetMenuOptionValue(a_option, padName[a_index])
 	elseif pm >= 0
 		BetterLootingNative.SetInt(pMod[pm], PadModMask(a_index))
 		SetMenuOptionValue(a_option, PadModName(PadModMask(a_index)))
-	elseif k >= 0
-		BetterLootingNative.SetInt(aMod[k], a_index)
-		SetMenuOptionValue(a_option, ModName2(a_index))
+	elseif c >= 0
+		BetterLootingNative.SetRule(CatSection(c), "GlowColor", a_index)
+		SetMenuOptionValue(a_option, GlowName(a_index))
+	elseif a_option == oCorpseGlow
+		BetterLootingNative.SetInt("iHLCorpseGlow", a_index)
+		SetMenuOptionValue(a_option, GlowName(a_index))
 	elseif a_option == oLang
 		BetterLootingNative.SetInt("iLanguage", a_index)
 		lang = a_index
+		BuildPages()
+		ForcePageReset()
+	elseif a_option == oView
+		BetterLootingNative.SetInt("iControlsView", a_index)
 		ForcePageReset()
 	elseif a_option == oVisual
 		BetterLootingNative.SetInt("iVisual", a_index)
@@ -1469,76 +1411,93 @@ Event OnOptionMenuAccept(int a_option, int a_index)
 	elseif a_option == oSortBy
 		BetterLootingNative.SetInt("iSortBy", a_index)
 		SetMenuOptionValue(a_option, SortByName(a_index))
-	elseif a_option == oHLColor
-		BetterLootingNative.SetInt("iHLColor", a_index)
-		SetMenuOptionValue(a_option, ColorName(a_index))
-	elseif a_option == oHLCorpseColor
-		BetterLootingNative.SetInt("iHLCorpseColor", a_index)
-		SetMenuOptionValue(a_option, ColorName(a_index))
+	elseif a_option == oGroup
+		alGroup = a_index
+		ForcePageReset()
 	endif
 EndEvent
 
 Event OnOptionKeyMapChange(int a_option, int a_keyCode, string a_conflictControl, string a_conflictName)
-	if a_option == oALKeyToggle
-		SetKey("iALToggleKey", a_option, a_keyCode)
-		return
-	elseif a_option == oALKeyHold
-		SetKey("iALHoldKey", a_option, a_keyCode)
-		return
-	endif
-	int i = FindKey(a_option)
+	int i = FindIn(aOptKey, a_option)
 	if i >= 0
 		SetKey(aKey[i], a_option, a_keyCode)
 	endif
 EndEvent
 
 Event OnOptionHighlight(int a_option)
-	if AutoHighlight(a_option)
-		return
-	endif
-	int i = FindKey(a_option)
+	int i = FindIn(aOptKey, a_option)
 	if i >= 0
 		if i == 7
 			SetInfoText(L("Hold this key to light up nearby objects and lootable corpses. Holding longer keeps refreshing the glow. A short tap still does its normal action.", "Mantenha esta tecla premida para realcar objetos e cadaveres com loot por perto. Manter mais tempo continua a refrescar o brilho. Um toque curto faz a acao normal."))
+		elseif i == 8
+			SetInfoText(L("One press turns auto-loot on or off (it needs the Auto-loot option turned on). 0 or no key = off.", "Um toque liga ou desliga o apanhar automatico (precisa da opcao Apanhar automatico ligada). 0 ou sem tecla = desligado."))
+		elseif i == 9
+			SetInfoText(L("Auto-loot works while you hold this key. 0 or no key = off.", "O apanhar automatico funciona enquanto mantiveres esta tecla premida. 0 ou sem tecla = desligado."))
 		else
-			SetInfoText(L("Key of this action while the loot window is open. Keyboard keys and mouse buttons work. The game does not do anything else with this key while the window is open.", "Tecla desta acao com a janela de loot aberta. Funcionam teclas do teclado e botoes do rato. O jogo nao faz mais nada com esta tecla enquanto a janela esta aberta."))
+			SetInfoText(L("Key of this action while the loot window is open. Keyboard keys and mouse buttons work. The game does nothing else with this key while the window is open.", "Tecla desta acao com a janela de loot aberta. Funcionam teclas do teclado e botoes do rato. O jogo nao faz mais nada com esta tecla enquanto a janela esta aberta."))
 		endif
 		return
 	endif
-	i = FindPadKey(a_option)
-	if i >= 0
-		SetInfoText(L("Gamepad button of this action while the loot window is open. None disables it on the gamepad.", "Botao do comando desta acao com a janela de loot aberta. Nenhum desativa-a no comando."))
-		return
-	endif
-	i = FindPadMod(a_option)
-	if i >= 0
-		SetInfoText(L("Button that must be held together with the gamepad button (None, LB, RB, LT or RT).", "Botao que tem de estar premido junto com o botao do comando (Nenhum, LB, RB, LT ou RT)."))
-		return
-	endif
-	i = FindMod(a_option)
+	i = FindIn(aOptMod, a_option)
 	if i >= 0
 		SetInfoText(L("Modifier that must be held together with the key (None, Shift, Ctrl or Alt).", "Modificador que tem de estar premido junto com a tecla (Nenhum, Shift, Ctrl ou Alt)."))
 		return
 	endif
-	if a_option == oVisual
+	i = FindIn(pOptKey, a_option)
+	if i >= 0
+		SetInfoText(L("Gamepad button of this action. None turns it off on the gamepad.", "Botao do comando desta acao. Nenhum desativa-a no comando."))
+		return
+	endif
+	i = FindIn(pOptMod, a_option)
+	if i >= 0
+		SetInfoText(L("Button that must be held together with the gamepad button (None, LB, RB, LT or RT).", "Botao que tem de estar premido junto com o botao do comando (Nenhum, LB, RB, LT ou RT)."))
+		return
+	endif
+	i = FindIn(oCat, a_option)
+	if i >= 0
+		SetInfoText(L("Glow color of this kind of object, used by the crosshair highlight, the area scan and auto-loot. Off = no glow. Classic = the original look, without color.", "Cor do brilho deste tipo de objeto, usada pelo realce na mira, pelo varrimento e pelo apanhar automatico. Desligado = sem brilho. Classico = o aspeto original, sem cor."))
+		return
+	endif
+	i = FindIn(oPick, a_option)
+	if i >= 0
+		SetInfoText(L("Pick up this type by itself. Never touches anything owned by someone, corpses or containers. Books open when picked up.", "Apanhar este tipo sozinho. Nunca toca no que tem dono, em cadaveres nem em contentores. Os livros abrem ao serem apanhados."))
+		return
+	endif
+	i = FindIn(oGlow, a_option)
+	if i >= 0
+		SetInfoText(L("Auto-loot lights up this type when it would pick it up. The color is set in the Highlight page.", "O apanhar automatico da brilho a este tipo quando o apanharia. A cor define-se na pagina Realce."))
+		return
+	endif
+	i = FindIn(oMinVal, a_option)
+	if i < 0
+		i = FindIn(oMinVpw, a_option)
+	endif
+	if i < 0
+		i = FindIn(oMinX, a_option)
+	endif
+	if i >= 0
+		SetInfoText(L("0 = off. All the limits of the type must be met. Name filters and forbid lists are in BetterLooting_AutoLoot.ini.", "0 = desligado. Todos os limiares do tipo tem de ser cumpridos. Os filtros de nome e as listas de proibicao estao no BetterLooting_AutoLoot.ini."))
+		return
+	endif
+	if a_option == oLang
+		SetInfoText(L("Language of this menu. The page names on the left change when you close and reopen the menu.", "Idioma deste menu. Os nomes das paginas a esquerda mudam quando fechares e voltares a abrir o menu."))
+	elseif a_option == oView
+		SetInfoText(L("Which controls the Controls page shows: keyboard and mouse, gamepad, or the device you used last.", "Que controlos a pagina Controlos mostra: teclado e rato, comando, ou o dispositivo que usaste por ultimo."))
+	elseif a_option == oVisual
 		SetInfoText(L("Look of the loot window. The change applies the next time the loot menu opens.", "Visual da janela de loot. A mudanca aplica-se na proxima vez que o menu de loot abrir."))
-	elseif a_option == oLang
-		SetInfoText(L("Language of this menu.", "Idioma deste menu."))
 	elseif a_option == oAnchorX
 		SetInfoText(L("Where on the screen the window is anchored, horizontally.", "Ponto do ecra onde a janela fica ancorada, na horizontal."))
 	elseif a_option == oAnchorY
 		SetInfoText(L("Where on the screen the window is anchored, vertically.", "Ponto do ecra onde a janela fica ancorada, na vertical."))
-	elseif a_option == oHLCorpseColor
-		SetInfoText(L("Color of the glow on lootable corpses.", "Cor do brilho nos cadaveres com loot."))
-	elseif a_option == oHLColor
-		SetInfoText(L("Color of the glow on the object you look at. What would be stealing uses red if that option is on.", "Cor do brilho no objeto para que olhas. O que seria roubo usa vermelho, se essa opcao estiver ligada."))
 	elseif a_option == oSortBy
 		SetInfoText(L("Order of the items inside each category (or of the whole list if grouping is off). Quest items always come first.", "Ordem dos itens dentro de cada categoria (ou de toda a lista, se o agrupamento estiver desligado). Itens de missao ficam sempre primeiro."))
+	elseif a_option == oCorpseGlow
+		SetInfoText(L("Glow of lootable corpses. Off = no glow. Classic = the original look.", "Brilho dos cadaveres com loot. Desligado = sem brilho. Classico = o aspeto original."))
+	elseif a_option == oGroup
+		SetInfoText(L("Choose which group of item types to edit.", "Escolhe o grupo de tipos de itens a editar."))
 	elseif a_option == sOpt[3]
 		SetInfoText(L("Stops the list after this many items. 0 means all items are listed.", "Para a lista neste numero de itens. 0 lista todos os itens."))
-	elseif a_option == sOpt[16]
-		SetInfoText(L("With the filters on, a corpse also counts as interesting if it has an item worth at least this much.", "Com os filtros ligados, um cadaver tambem conta como interessante se tiver um item que valha pelo menos isto."))
 	elseif a_option == sOpt[15]
-		SetInfoText(L("How strong the glow is. It applies in 5 steps (100, 60, 35, 18 and 8%). Lower it to see the details of the objects.", "Define quanto forte e o brilho. Aplica-se em 5 niveis (100, 60, 35, 18 e 8%). Reduza para ver os detalhes dos objetos."))
+		SetInfoText(L("How strong the colored glow is, in 5 steps (100, 60, 35, 18 and 8%). The Classic look does not change with this.", "Define quanto forte e o brilho colorido, em 5 niveis (100, 60, 35, 18 e 8%). O aspeto Classico nao muda com isto."))
 	endif
 EndEvent

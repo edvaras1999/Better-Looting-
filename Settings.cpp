@@ -55,7 +55,6 @@ int		Settings::iEquipSlotIdLeft = 2;
 bool	Settings::bHLEnabled = true;
 bool	Settings::bHLRedStealable = true;
 bool	Settings::bHLIgnoreUnnamed = true;
-int		Settings::iHLColor = 0;
 int		Settings::iHLCrosshairMs = 800;
 int		Settings::iHLFillPercent = 45;
 bool	Settings::bHLDebug = false;
@@ -67,24 +66,7 @@ int		Settings::iHLScanMs = 3000;
 int		Settings::iHLScanMax = 64;
 bool	Settings::bHLCorpses = true;
 bool	Settings::bHLCorpseHideSearched = true;
-int		Settings::iHLCorpseColor = 2;		// verde
 int		Settings::iHLCorpseMaxDist = 2000;
-bool	Settings::bHLActivator = true;
-bool	Settings::bHLTalkingActivator = true;
-bool	Settings::bHLContainer = true;
-bool	Settings::bHLDoor = true;
-bool	Settings::bHLFlora = true;
-bool	Settings::bHLFurniture = true;
-bool	Settings::bHLArmor = true;
-bool	Settings::bHLWeapon = true;
-bool	Settings::bHLAmmo = true;
-bool	Settings::bHLBook = true;
-bool	Settings::bHLIngredient = true;
-bool	Settings::bHLKey = true;
-bool	Settings::bHLMisc = true;
-bool	Settings::bHLPotion = true;
-bool	Settings::bHLScroll = true;
-bool	Settings::bHLSoulGem = true;
 
 int		Settings::iPadTake = 0x1000;			// A
 int		Settings::iPadModTake = 0;
@@ -122,6 +104,8 @@ int		Settings::iALHoldKey = 0;
 int		Settings::iALPadToggle = 0;
 int		Settings::iALPadHold = 0;
 
+int		Settings::iControlsView = 0;
+int		Settings::iHLCorpseGlow = 4;
 int		Settings::iVisual = 0;			// Redesigned
 int		Settings::iLanguage = 0;		// English
 
@@ -187,7 +171,6 @@ namespace
 		{ "bHLEnabled",				&Settings::bHLEnabled,				true,	1, 0, 1 },
 		{ "bHLRedStealable",		&Settings::bHLRedStealable,			true,	1, 0, 1 },
 		{ "bHLIgnoreUnnamed",		&Settings::bHLIgnoreUnnamed,			true,	1, 0, 1 },
-		{ "iHLColor",				&Settings::iHLColor,				false,	0, 0, 4 },
 		{ "iHLFillPercent",			&Settings::iHLFillPercent,			false,	45, 0, 100 },
 		{ "bHLDebug",				&Settings::bHLDebug,				true,	0, 0, 1 },
 		{ "bHLScanEnabled",			&Settings::bHLScanEnabled,			true,	1, 0, 1 },
@@ -198,25 +181,8 @@ namespace
 		{ "iHLScanMax",				&Settings::iHLScanMax,				false,	64, 8, 128 },
 		{ "bHLCorpses",				&Settings::bHLCorpses,				true,	1, 0, 1 },
 		{ "bHLCorpseHideSearched",	&Settings::bHLCorpseHideSearched,	true,	1, 0, 1 },
-		{ "iHLCorpseColor",			&Settings::iHLCorpseColor,			false,	2, 0, 4 },
 		{ "iHLCorpseMaxDist",		&Settings::iHLCorpseMaxDist,			false,	2000, 500, 5000 },
 		{ "iHLCrosshairMs",			&Settings::iHLCrosshairMs,			false,	800, 100, 10000 },
-		{ "bHLActivator",			&Settings::bHLActivator,			true,	1, 0, 1 },
-		{ "bHLTalkingActivator",			&Settings::bHLTalkingActivator,			true,	1, 0, 1 },
-		{ "bHLContainer",			&Settings::bHLContainer,			true,	1, 0, 1 },
-		{ "bHLDoor",			&Settings::bHLDoor,			true,	1, 0, 1 },
-		{ "bHLFlora",			&Settings::bHLFlora,			true,	1, 0, 1 },
-		{ "bHLFurniture",			&Settings::bHLFurniture,			true,	1, 0, 1 },
-		{ "bHLArmor",			&Settings::bHLArmor,			true,	1, 0, 1 },
-		{ "bHLWeapon",			&Settings::bHLWeapon,			true,	1, 0, 1 },
-		{ "bHLAmmo",			&Settings::bHLAmmo,			true,	1, 0, 1 },
-		{ "bHLBook",			&Settings::bHLBook,			true,	1, 0, 1 },
-		{ "bHLIngredient",			&Settings::bHLIngredient,			true,	1, 0, 1 },
-		{ "bHLKey",			&Settings::bHLKey,			true,	1, 0, 1 },
-		{ "bHLMisc",			&Settings::bHLMisc,			true,	1, 0, 1 },
-		{ "bHLPotion",			&Settings::bHLPotion,			true,	1, 0, 1 },
-		{ "bHLScroll",			&Settings::bHLScroll,			true,	1, 0, 1 },
-		{ "bHLSoulGem",			&Settings::bHLSoulGem,			true,	1, 0, 1 },
 
 		{ "iPadTake",		&Settings::iPadTake,		false,	4096, 0, 65535 },
 		{ "iPadModTake",		&Settings::iPadModTake,		false,	0, 0, 65535 },
@@ -251,6 +217,8 @@ namespace
 		{ "iALHoldKey",				&Settings::iALHoldKey,				false,	0, 0, 511 },
 		{ "iALPadToggle",			&Settings::iALPadToggle,			false,	0, 0, 65535 },
 		{ "iALPadHold",				&Settings::iALPadHold,				false,	0, 0, 65535 },
+		{ "iControlsView",			&Settings::iControlsView,			false,	0, 0, 2 },
+		{ "iHLCorpseGlow",			&Settings::iHLCorpseGlow,			false,	4, 0, 6 },
 		{ "iVisual",				&Settings::iVisual,					false,	0,		0,		1 },
 		{ "iLanguage",				&Settings::iLanguage,				false,	0,		0,		1 },
 	};

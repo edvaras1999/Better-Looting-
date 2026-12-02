@@ -19,6 +19,7 @@
 #include <vector>
 
 #include "Highlight.h"
+#include "AutoLoot.h"
 #include "Settings.h"
 
 namespace
@@ -29,6 +30,10 @@ namespace
 	const int kLevels = 5;
 	const int kColors = 5;
 	const int kSlots = 12;
+	const int kClassicSlots = 12;			// brilho classico (o do inicio), sem cor
+	const int kClassicColor = 5;			// indice de cor do classico
+	const int kClassicBase = kLevels * kColors * kSlots;
+	const int kTotalShaders = kClassicBase + kClassicSlots;
 	const int kCrosshairSlots = 4;
 	const UInt32 kFirstLocalID = 0x801;
 	const int kOffFullAlphaTime = 0x40;		// edgeEffectFullAlphaTime dentro dos dados do EFSH
@@ -43,7 +48,7 @@ namespace
 		{ 255, 40, 40 }		// vermelho
 	};
 
-	TESEffectShader	*g_shaders[kLevels * kColors * kSlots] = {};
+	TESEffectShader	*g_shaders[kTotalShaders] = {};
 	bool			g_ready = false;
 	bool			g_canTune = false;		// os deslocamentos dos dados do shader foram confirmados
 	UInt32			g_slot = 0;
@@ -76,29 +81,19 @@ namespace
 		return true;
 	}
 
-	bool TypeEnabled(FormType t)
+	// brilho (0 desligado, 1 classico, 2 dourado, 3 branco, 4 verde, 5 ciano, 6 vermelho) -> cor do shader
+	// (0-4 cores, 5 classico); -1 = sem brilho
+	int ShaderColorFromGlow(int glow)
 	{
-		if (t == FormType::Activator)			return Settings::bHLActivator;
-		if (t == FormType::TalkingActivator)	return Settings::bHLTalkingActivator;
-		if (t == FormType::Container)			return Settings::bHLContainer;
-		if (t == FormType::Door)				return Settings::bHLDoor;
-		if (t == FormType::Flora || t == FormType::Tree)	return Settings::bHLFlora;
-		if (t == FormType::Furniture)			return Settings::bHLFurniture;
-		if (t == FormType::Armor)				return Settings::bHLArmor;
-		if (t == FormType::Weapon)				return Settings::bHLWeapon;
-		if (t == FormType::Ammo)				return Settings::bHLAmmo;
-		if (t == FormType::Book)				return Settings::bHLBook;
-		if (t == FormType::Ingredient)			return Settings::bHLIngredient;
-		if (t == FormType::Key)					return Settings::bHLKey;
-		if (t == FormType::Misc)				return Settings::bHLMisc;
-		if (t == FormType::Potion)				return Settings::bHLPotion;
-		if (t == FormType::ScrollItem)			return Settings::bHLScroll;
-		if (t == FormType::SoulGem)				return Settings::bHLSoulGem;
-		return false;
+		if (glow <= 0)
+			return -1;
+		if (glow == 1)
+			return kClassicColor;
+		return (glow - 2 > 4) ? 4 : (glow - 2);
 	}
 
 	// filtros comuns a mira e ao varrimento (objetos que nao sao atores)
-	bool PassesObjectFilters(TESObjectREFR *ref, FormType type, bool &stealable)
+	bool PassesObjectFilters(TESObjectREFR *ref, bool isDoor, bool &stealable)
 	{
 		stealable = false;
 
@@ -106,9 +101,6 @@ namespace
 			return false;
 
 		if ((*(const UInt32 *)&ref->flags) & TESObjectREFR::kFlag_Harvested)
-			return false;
-
-		if (!TypeEnabled(type))
 			return false;
 
 		if (!ref->Is3DLoaded())
@@ -122,7 +114,7 @@ namespace
 		}
 
 		// o que seria roubo fica a vermelho (portas nao)
-		stealable = Settings::bHLRedStealable && type != FormType::Door && ref->IsOffLimits();
+		stealable = Settings::bHLRedStealable && !isDoor && ref->IsOffLimits();
 		return true;
 	}
 
@@ -150,15 +142,26 @@ namespace
 		*(float *)(shader->unk14.pad + kOffFullAlphaTime) = fullAlpha;
 	}
 
-	// aplica o brilho: slot 0-3 = mira, 4-11 = varrimento
+	// aplica o brilho: slot 0-3 = mira, 4-11 = varrimento; color 0-4 = cores, 5 = classico
 	void ApplyShader(TESObjectREFR *ref, int color, UInt32 slot, float seconds)
 	{
-		if (Settings::iHLFillPercent <= 0)
+		if (color < 0)
 			return;
 
-		const int level = LevelFromPercent(Settings::iHLFillPercent);
-		const int c = ClampColor(color);
-		TESEffectShader *shader = g_shaders[(level * kColors + c) * kSlots + slot];
+		TESEffectShader *shader = nullptr;
+		if (color == kClassicColor)
+		{
+			shader = g_shaders[kClassicBase + (int)(slot % kClassicSlots)];
+		}
+		else
+		{
+			if (Settings::iHLFillPercent <= 0)
+				return;
+
+			const int level = LevelFromPercent(Settings::iHLFillPercent);
+			shader = g_shaders[(level * kColors + ClampColor(color)) * kSlots + slot];
+		}
+
 		if (!shader)
 			return;
 
@@ -178,12 +181,13 @@ namespace
 		// cadaver com loot na mira: brilha na cor dos cadaveres
 		if (ref->formType == FormType::Character)
 		{
-			if (Settings::bHLCorpses && IsLootableCorpse(ref))
+			const int corpseColor = ShaderColorFromGlow(Settings::iHLCorpseGlow);
+			if (corpseColor >= 0 && Settings::bHLCorpses && IsLootableCorpse(ref))
 			{
 				const UInt32 corpseSlot = (g_slot++) % kCrosshairSlots;
 				if (Settings::bHLDebug)
-					_MESSAGE("Highlight: mira %08X cadaver: cor %d, posicao %u", ref->formID, Settings::iHLCorpseColor, corpseSlot);
-				ApplyShader(ref, Settings::iHLCorpseColor, corpseSlot, Settings::iHLCrosshairMs * 0.001f);
+					_MESSAGE("Highlight: mira %08X cadaver: cor %d, posicao %u", ref->formID, corpseColor, corpseSlot);
+				ApplyShader(ref, corpseColor, corpseSlot, Settings::iHLCrosshairMs * 0.001f);
 			}
 			else if (Settings::bHLDebug)
 			{
@@ -192,21 +196,29 @@ namespace
 			return;
 		}
 
-		const FormType type = ref->baseForm->formType;
-
-		bool stealable = false;
-		if (!PassesObjectFilters(ref, type, stealable))
+		// a cor vem da tabela por categoria (pagina Highlight do MCM)
+		const int category = AutoLoot::CategoryOf(ref);
+		const int glow = (category >= 0) ? AutoLoot::GlowColorOf(category) : 0;
+		if (glow <= 0)
 		{
 			if (Settings::bHLDebug)
-				_MESSAGE("Highlight: mira %08X tipo %d: ignorado", ref->formID, (int)type);
+				_MESSAGE("Highlight: mira %08X categoria %d: sem brilho", ref->formID, category);
 			return;
 		}
 
-		const int color = stealable ? 4 : Settings::iHLColor;
+		bool stealable = false;
+		if (!PassesObjectFilters(ref, category == AutoLoot::kCategoryDoor, stealable))
+		{
+			if (Settings::bHLDebug)
+				_MESSAGE("Highlight: mira %08X categoria %d: ignorado", ref->formID, category);
+			return;
+		}
+
+		const int color = stealable ? 4 : ShaderColorFromGlow(glow);
 		const UInt32 slot = (g_slot++) % kCrosshairSlots;
 
 		if (Settings::bHLDebug)
-			_MESSAGE("Highlight: mira %08X tipo %d: cor %d, posicao %u", ref->formID, (int)type, color, slot);
+			_MESSAGE("Highlight: mira %08X categoria %d: cor %d, posicao %u", ref->formID, category, color, slot);
 
 		ApplyShader(ref, color, slot, Settings::iHLCrosshairMs * 0.001f);
 	}
@@ -378,6 +390,7 @@ namespace
 		float			dist2;
 		bool			corpse;
 		bool			stealable;
+		int				color;		// cor do shader (0-5)
 	};
 
 	void VisitCell(TESObjectCELL *cell, float px, float py, float pz, bool corpsesOnly, std::vector<Candidate> &out)
@@ -403,10 +416,11 @@ namespace
 			// um ator e uma referencia do tipo Character (o formulario base e um NPC)
 			if (ref->formType == FormType::Character)
 			{
-				if (!Settings::bHLCorpses || d2 > corpseR2 || !IsLootableCorpse(ref))
+				const int corpseColor = ShaderColorFromGlow(Settings::iHLCorpseGlow);
+				if (corpseColor < 0 || !Settings::bHLCorpses || d2 > corpseR2 || !IsLootableCorpse(ref))
 					continue;
 
-				Candidate c = { ref, d2, true, false };
+				Candidate c = { ref, d2, true, false, corpseColor };
 				out.push_back(c);
 			}
 			else
@@ -414,12 +428,16 @@ namespace
 				if (corpsesOnly || d2 > objectR2)
 					continue;
 
-				const FormType type = ref->baseForm->formType;
-				bool stealable = false;
-				if (!PassesObjectFilters(ref, type, stealable))
+				const int category = AutoLoot::CategoryOf(ref);
+				const int glow = (category >= 0) ? AutoLoot::GlowColorOf(category) : 0;
+				if (glow <= 0)
 					continue;
 
-				Candidate c = { ref, d2, false, stealable };
+				bool stealable = false;
+				if (!PassesObjectFilters(ref, category == AutoLoot::kCategoryDoor, stealable))
+					continue;
+
+				Candidate c = { ref, d2, false, stealable, stealable ? 4 : ShaderColorFromGlow(glow) };
 				out.push_back(c);
 			}
 		}
@@ -470,9 +488,8 @@ namespace
 		for (size_t i = 0; i < limit; ++i)
 		{
 			const Candidate &c = found[i];
-			const int color = c.corpse ? Settings::iHLCorpseColor : (c.stealable ? 4 : Settings::iHLColor);
 			const UInt32 slot = kCrosshairSlots + (g_scanSlot++ % scanSlots);
-			ApplyShader(c.ref, color, slot, seconds);
+			ApplyShader(c.ref, c.color, slot, seconds);
 		}
 
 		if (Settings::bHLDebug)
@@ -505,7 +522,7 @@ void Highlight::Init()
 	}
 
 	int found = 0;
-	for (int i = 0; i < kLevels * kColors * kSlots; ++i)
+	for (int i = 0; i < kTotalShaders; ++i)
 	{
 		TESForm *form = LookupFormByID(((UInt32)modIndex << 24) | (kFirstLocalID + (UInt32)i));
 		if (form && form->formType == FormType::EffectShader)
@@ -514,7 +531,7 @@ void Highlight::Init()
 			++found;
 		}
 	}
-	_MESSAGE("Highlight: %d de %d shaders encontrados (indice do ESP %02X)", found, kLevels * kColors * kSlots, modIndex);
+	_MESSAGE("Highlight: %d de %d shaders encontrados (indice do ESP %02X)", found, kTotalShaders, modIndex);
 	if (found == 0)
 		return;
 

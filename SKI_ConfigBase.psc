@@ -47,3 +47,6 @@ int Function AddTextOption(string a_text, string a_value, int a_flags = 0) nativ
 int Function AddKeyMapOption(string a_text, int a_keyCode, int a_flags = 0) native
 Function SetKeyMapOptionValue(int a_option, int a_keyCode, bool a_noUpdate = false) native
 Event OnOptionKeyMapChange(int a_option, int a_keyCode, string a_conflictControl, string a_conflictName) native
+
+; O SkyUI chama este evento sempre que o menu abre (aqui muda-se a lista de paginas)
+Event OnConfigOpen() native

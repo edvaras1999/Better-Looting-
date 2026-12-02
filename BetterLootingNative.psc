@@ -21,3 +21,6 @@ int Function GetRule(string section, string key, int defaultValue) global native
 
 ; Altera uma regra do apanhar automatico e grava-a no BetterLooting_AutoLoot.ini.
 Function SetRule(string section, string key, int value) global native
+
+; 1 se o ultimo botao que o jogador premiu foi do comando, 0 se foi do teclado ou do rato.
+int Function UsingGamepad() global native

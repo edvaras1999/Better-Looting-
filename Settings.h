@@ -97,6 +97,8 @@ struct Settings
 	static int	iALPadHold;			// botao do comando que se mantem premido (0 = nenhum)
 
 	// visual: 0 = Redesigned, 1 = QuickLootIE original
+	static int	iControlsView;		// controlos mostrados no MCM: 0 = automatico, 1 = teclado, 2 = comando
+	static int	iHLCorpseGlow;		// brilho dos cadaveres: 0 desligado, 1 classico, 2 dourado, 3 branco, 4 verde, 5 ciano, 6 vermelho
 	static int	iVisual;
 	// idioma do MCM: 0 = English, 1 = Portugues
 	static int	iLanguage;
@@ -105,7 +107,6 @@ struct Settings
 	static bool	bHLEnabled;
 	static bool	bHLRedStealable;	// o que seria roubo fica a vermelho
 	static bool	bHLIgnoreUnnamed;
-	static int	iHLColor;			// 0 dourado, 1 branco, 2 verde, 3 ciano, 4 vermelho
 	static int	iHLCrosshairMs;		// duracao do realce na mira
 	static int	iHLFillPercent;		// intensidade do brilho (0 a 100; aplicada em 5 niveis)
 	static bool	bHLDebug;			// regista no log o que o realce decide para cada objeto na mira
@@ -119,24 +120,7 @@ struct Settings
 	static int	iHLScanMax;			// maximo de objetos realcados por varrimento
 	static bool	bHLCorpses;			// o varrimento inclui cadaveres com loot
 	static bool	bHLCorpseHideSearched;
-	static int	iHLCorpseColor;
 	static int	iHLCorpseMaxDist;
-	static bool	bHLActivator;
-	static bool	bHLTalkingActivator;
-	static bool	bHLContainer;
-	static bool	bHLDoor;
-	static bool	bHLFlora;
-	static bool	bHLFurniture;
-	static bool	bHLArmor;
-	static bool	bHLWeapon;
-	static bool	bHLAmmo;
-	static bool	bHLBook;
-	static bool	bHLIngredient;
-	static bool	bHLKey;
-	static bool	bHLMisc;
-	static bool	bHLPotion;
-	static bool	bHLScroll;
-	static bool	bHLSoulGem;
 
 	static bool Get(const char *name, int &out);			// valor atual
 	static bool GetDefault(const char *name, int &out);		// valor por omissao

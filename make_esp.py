@@ -4,9 +4,11 @@
 
    Conteudo (mestre: Skyrim.esm):
    - 1 quest ("Start Game Enabled") que liga o script do MCM, BetterLootingMCM  (forma 0x800)
-   - 300 efeitos de shader (EFSH) para o realce de objetos (formas 0x801 a 0x92C):
+   - 312 efeitos de shader (EFSH) para o realce de objetos (formas 0x801 a 0x938):
        forma = 0x801 + (nivel * 5 + cor) * 12 + posicao ; 5 niveis de intensidade x 5 cores x 12 posicoes
        posicoes 0 a 3 = realce na mira (rodam) ; 4 a 11 = varrimento por raio
+     As formas 0x92D a 0x938 (12 shaders) sao o brilho "classico", o do inicio do projeto, sem cor propria:
+     usa a textura de paleta e a de preenchimento originais do Highlight Objects.
      O shader mistura por ADICAO (origem = alfa, destino = um) e ignora o alfa da textura (bit 6 das flags),
      por isso a intensidade do brilho e a luminosidade da cor: cada nivel tem a sua paleta, com a cor
      multiplicada por um fator (100, 60, 35, 18 e 8%). O jogo nao le alteracoes feitas aos dados do shader
@@ -101,6 +103,23 @@ def shader_data(rgb, slot, alpha):
     return bytes(d)
 
 
+def classic_data(slot):
+    """Brilho classico: os mesmos valores da primeira versao (paleta original, preenchimento fraco)."""
+    d = bytearray(BASE_DATA)
+    r, g, b = COLORS[0][1]
+    d[0x10:0x14] = bytes((r, g, b, 20))
+    struct.pack_into('<f', d, 0x20, 0.01)
+    struct.pack_into('<f', d, 0x34, 1.0)
+    d[0x38:0x3C] = bytes((r, g, b, 255))
+    struct.pack_into('<f', d, 0x3C, 0.1)
+    struct.pack_into('<f', d, 0x40, 0.4 if slot < CROSSHAIR_SLOTS else 2.6)
+    struct.pack_into('<f', d, 0x44, 0.3)
+    struct.pack_into('<f', d, 0x48, 0.0)
+    struct.pack_into('<f', d, 0x54, 0.05)
+    struct.pack_into('<f', d, 0x58, 1.0)
+    return bytes(d)
+
+
 OWN = 0x01000000                      # indice 01: o unico mestre e Skyrim.esm (00)
 ID_QUST = OWN | 0x800
 FIRST_EFSH = 0x801
@@ -129,6 +148,18 @@ for li, (percent, alpha) in enumerate(LEVELS):
                 sub('NAM9', b'\x00'),
                 sub('DATA', shader_data(rgb, slot, alpha)),
             ]))
+
+for slot in range(SLOTS):
+    form_id = OWN | (FIRST_EFSH + len(efsh))
+    efsh.append(rec('EFSH', form_id, [
+        sub('EDID', z('BetterLooting_FX_Classic_%02d' % slot)),
+        sub('ICON', u'Effects\\EnchFlameProject01.dds'.encode('latin1') + b'\x00'),
+        sub('ICO2', b'\x00'),
+        sub('NAM7', b'\x00'),
+        sub('NAM8', u'Effects\\Gradients\\GradAmbFog01.dds'.encode('latin1') + b'\x00'),
+        sub('NAM9', b'\x00'),
+        sub('DATA', classic_data(slot)),
+    ]))
 
 n_total = 1 + len(efsh) + 2           # registos + 2 grupos (o jogo conta os grupos)
 next_id = FIRST_EFSH + len(efsh)

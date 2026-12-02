@@ -6,6 +6,7 @@
 #include "Settings.h"
 #include "LootMenu.h"
 #include "AutoLoot.h"
+#include "Hooks.h"
 
 //========================================================
 // funcoes nativas usadas pelo MCM (BetterLootingMCM.psc)
@@ -56,6 +57,12 @@ namespace
 		AutoLoot::SetRule(section.c_str(), key.c_str(), value);
 	}
 
+	// 1 se o ultimo botao premido foi do comando
+	SInt32 N_UsingGamepad()
+	{
+		return Hooks::IsUsingGamepad() ? 1 : 0;
+	}
+
 	void N_Log(BSFixedString msg)
 	{
 		_MESSAGE("papyrus: %s", msg.c_str());
@@ -71,6 +78,7 @@ bool Papyrus::RegisterFunctions(VMState *state)
 	SKSEScript::RegisterFunction("BetterLootingNative", "ApplyVisual", &N_ApplyVisual, state);
 	SKSEScript::RegisterFunction("BetterLootingNative", "GetRule", &N_GetRule, state);
 	SKSEScript::RegisterFunction("BetterLootingNative", "SetRule", &N_SetRule, state);
+	SKSEScript::RegisterFunction("BetterLootingNative", "UsingGamepad", &N_UsingGamepad, state);
 	SKSEScript::RegisterFunction("BetterLootingNative", "Log", &N_Log, state);
 
 	_MESSAGE("Funcoes Papyrus registadas (BetterLootingNative)");

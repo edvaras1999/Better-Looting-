@@ -10,6 +10,14 @@ class TESObjectREFR;
 namespace AutoLoot
 {
 	const int kTypeCount = 30;
+	const int kCategoryCount = 34;		// os 30 tipos + ativadores, contentores, portas e mobilia
+	const int kCategoryDoor = 32;
+
+	// categoria de brilho de uma referencia (0-29 tipos, 30-33 ativador/contentor/porta/mobilia); -1 = nao realcavel
+	int CategoryOf(TESObjectREFR *a_ref);
+
+	// cor de brilho da categoria: 0 desligado, 1 classico, 2 dourado, 3 branco, 4 verde, 5 ciano, 6 vermelho
+	int GlowColorOf(int a_category);
 
 	// le BetterLooting_AutoLoot.ini (chamar depois de os dados do jogo carregarem)
 	void Load();
