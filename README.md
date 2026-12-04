@@ -101,6 +101,11 @@ the **Highlight** page. Everything is off until you turn a type on.
   default there are no keys: set them in the MCM.
 - **Notes:** books open when they are picked up (so those types are better left off); pick-ups are rate limited and an
   object that cannot be picked up is not retried for 15 seconds.
+- **If it picks nothing up:** (1) turn on **Auto-loot** and also **Always on**, or set a toggle or hold key (there are none
+  by default); (2) turn **Pick up** on for at least one type in the Auto-loot page; (3) stand within the pick-up radius
+  (200 by default), out of combat and with the loot window closed; (4) it never takes what is owned by someone. For a
+  diagnosis, set `bHLDebug=1` in `BetterLooting.ini` and read `BetterLooting.log`: it says why auto-loot is paused and
+  counts the objects it ignored, and for each attempt whether the game accepted the activation.
 - **Not included:** a classified storage (everything goes into your inventory) and emptying corpses or containers.
 
 ## Configuration

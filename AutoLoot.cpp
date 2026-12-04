@@ -4,11 +4,14 @@
 #include <SKSE/GameForms.h>
 #include <SKSE/GameObjects.h>
 #include <SKSE/GameReferences.h>
+#include <SKSE/PapyrusInvoke.h>
+#include <Skyrim/SkyrimVM.h>
 #include <Skyrim/FileIO/TES.h>
 #include <Skyrim/FileIO/TESDataHandler.h>
 #include <Windows.h>
 #include <algorithm>
 #include <cctype>
+#include <cmath>
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
@@ -91,6 +94,47 @@ namespace
 	bool						g_holdReady[2] = { false, false };
 	bool						g_holdDown[2] = { false, false };
 	std::map<UInt32, DWORD>		g_attempts;		// ultima tentativa de apanhar cada referencia
+
+	// diagnostico (so se escreve no log com bHLDebug=1)
+	struct Stats
+	{
+		int refs, actors, unusable, harvested, unnamed, notTracked, owned, forbidden, noRule, belowLimit, hits;
+	};
+	Stats			g_stat;
+	DWORD			g_lastLogAt = 0;
+	bool			g_activateNativeMissing = false;
+
+	typedef _NativeFunction<TESObjectREFR, bool, TESObjectREFR *, bool> ActivateNative;
+
+	// Ativa o objeto como se o jogador carregasse em E. Primeiro pela funcao nativa ObjectReference.Activate
+	// (o caminho que os outros mods usam); se nao existir, pela funcao do motor.
+	bool ActivateRef(TESObjectREFR *ref)
+	{
+		if (!g_activateNativeMissing && g_skyrimVM)
+		{
+			VMState *state = g_skyrimVM->GetState();
+			if (state)
+			{
+				ActivateNative *fn = (ActivateNative *)SKSEScript::GetFunction(state, TESObjectREFR::kTypeID, "Activate");
+				if (fn && fn->Validate(state))
+					return (*fn)(state, 0, ref, g_thePlayer, false);
+
+				_MESSAGE("AVISO: nao encontrei ObjectReference.Activate; vou usar a funcao do motor");
+				g_activateNativeMissing = true;
+			}
+		}
+
+		return ref->Activate(g_thePlayer, false);
+	}
+
+	bool LogDue(DWORD a_interval)
+	{
+		const DWORD now = GetTickCount();
+		if (now - g_lastLogAt < a_interval)
+			return false;
+		g_lastLogAt = now;
+		return true;
+	}
 
 	//-----------------------------------------------------------------
 	// texto
@@ -416,36 +460,62 @@ namespace
 		if (!ref || ref == g_thePlayer || !ref->baseForm)
 			return false;
 
+		++g_stat.refs;
+
 		if (ref->formType == FormType::Character)
+		{
+			++g_stat.actors;
 			return false;		// nunca atores nem cadaveres
+		}
 
 		if (ref->IsDeleted() || ref->IsDisabled() || !ref->Is3DLoaded())
+		{
+			++g_stat.unusable;
 			return false;
+		}
 
 		if ((*(const UInt32 *)&ref->flags) & TESObjectREFR::kFlag_Harvested)
+		{
+			++g_stat.harvested;
 			return false;
+		}
 
 		const char *rawName = ref->GetReferenceName();
 		if (!rawName || !rawName[0])
+		{
+			++g_stat.unnamed;
 			return false;
+		}
 
 		const std::string name = Lower(rawName);
 		const int type = ClassifyRef(ref, name);
 		if (type < 0)
+		{
+			++g_stat.notTracked;
 			return false;
+		}
 
 		// nunca apanha o que tem dono (seria roubar)
 		if (ref->IsOffLimits())
+		{
+			++g_stat.owned;
 			return false;
+		}
 
 		// listas de proibicao
 		if (g_forbidForms.count(ref->formID) || g_forbidForms.count(ref->baseForm->formID) || MatchesAny(g_forbidNames, name))
+		{
+			++g_stat.forbidden;
 			return false;
+		}
 
 		if ((type == kFlora || type == kOreVein) &&
 			(g_forbidActivatorForms.count(ref->formID) || g_forbidActivatorForms.count(ref->baseForm->formID) ||
 				MatchesAny(g_forbidActivatorNames, name)))
+		{
+			++g_stat.forbidden;
 			return false;
+		}
 
 		const Rule &rule = g_rules[type];
 		const bool allowed = g_allowForms.count(ref->formID) || g_allowForms.count(ref->baseForm->formID) ||
@@ -465,10 +535,16 @@ namespace
 		}
 
 		if (!rule.pick && !rule.glow)
+		{
+			++g_stat.noRule;
 			return false;
+		}
 
 		if (!PassesThresholds(rule, ref->baseForm, type))
+		{
+			++g_stat.belowLimit;
 			return false;
+		}
 
 		hit.pick = rule.pick;
 		hit.glow = rule.glow;
@@ -518,11 +594,21 @@ namespace
 
 		// nunca em combate nem com a janela de loot aberta
 		if (g_thePlayer->IsInCombat())
+		{
+			if (Settings::bHLDebug && LogDue(3000))
+				_MESSAGE("AutoLoot: em pausa (em combate)");
 			return;
+		}
 
 		LootMenu *lootMenu = LootMenu::GetSingleton();
 		if (lootMenu && lootMenu->IsVisible())
+		{
+			if (Settings::bHLDebug && LogDue(3000))
+				_MESSAGE("AutoLoot: em pausa (janela de loot visivel)");
 			return;
+		}
+
+		memset(&g_stat, 0, sizeof(g_stat));
 
 		const float px = g_thePlayer->pos.x;
 		const float py = g_thePlayer->pos.y;
@@ -572,8 +658,15 @@ namespace
 					continue;		// tentou ha pouco: nao repetir
 
 				g_attempts[hit.ref->formID] = now;
-				hit.ref->Activate(g_thePlayer, false);
+				const bool result = ActivateRef(hit.ref);
 				++picked;
+
+				if (Settings::bHLDebug)
+				{
+					const char *pickName = hit.ref->GetReferenceName();
+					_MESSAGE("AutoLoot: apanhar %08X '%s' a %.0f unidades: %s", hit.ref->formID, pickName ? pickName : "",
+						sqrtf(hit.dist2), result ? "ativado" : "o jogo recusou a ativacao");
+				}
 			}
 		}
 
@@ -589,8 +682,14 @@ namespace
 			}
 		}
 
-		if (Settings::bHLDebug && (glowed || picked))
-			_MESSAGE("AutoLoot: %u candidatos, %d com brilho, %d apanhados", (unsigned)hits.size(), glowed, picked);
+		g_stat.hits = (int)hits.size();
+		if (Settings::bHLDebug && (glowed || picked || LogDue(3000)))
+		{
+			_MESSAGE("AutoLoot: %d referencias; ignoradas: %d atores, %d sem 3D/desativadas, %d colhidas, %d sem nome, %d que nao sao itens, %d com dono, %d proibidas, %d sem regra ligada, %d abaixo dos limiares",
+				g_stat.refs, g_stat.actors, g_stat.unusable, g_stat.harvested, g_stat.unnamed, g_stat.notTracked,
+				g_stat.owned, g_stat.forbidden, g_stat.noRule, g_stat.belowLimit);
+			_MESSAGE("AutoLoot: %d candidatos, %d com brilho, %d apanhados (raio de apanhar %d)", g_stat.hits, glowed, picked, Settings::iALPickupRadius);
+		}
 	}
 
 	void Notify(const char *text)
@@ -715,6 +814,8 @@ void AutoLoot::Load()
 		if (g_rules[i].pick) ++picking;
 		if (g_rules[i].glow) ++glowing;
 	}
+	if (picking == 0)
+		_MESSAGE("  AVISO: nenhum tipo tem 'Pick=1': o apanhar automatico nao apanha nada ate ligar um tipo (MCM, pagina Auto-loot)");
 	_MESSAGE("  %d tipos com apanhar ligado, %d com brilho; listas: %u nomes permitidos, %u proibidos, %u formas permitidas, %u proibidas",
 		picking, glowing, (unsigned)g_allowNames.size(), (unsigned)g_forbidNames.size(),
 		(unsigned)g_allowForms.size(), (unsigned)g_forbidForms.size());
@@ -724,11 +825,19 @@ void AutoLoot::Load()
 void AutoLoot::Tick()
 {
 	if (!Settings::bAutoLoot)
+	{
+		if (Settings::bHLDebug && LogDue(10000))
+			_MESSAGE("AutoLoot: desligado (bAutoLoot=0 / opcao Apanhar automatico desligada no MCM)");
 		return;
+	}
 
 	const bool active = Settings::bALAlways || g_toggled || g_holdReady[0] || g_holdReady[1];
 	if (!active)
+	{
+		if (Settings::bHLDebug && LogDue(10000))
+			_MESSAGE("AutoLoot: ligado mas parado: ative 'Sempre ligado' (bALAlways=1), ou use a tecla de ligar/desligar (iALToggleKey) ou a de manter premida (iALHoldKey)");
 		return;
+	}
 
 	static DWORD s_last = 0;
 	const DWORD now = GetTickCount();

@@ -3,6 +3,13 @@
 Better Looting is an improved version of QuickLoot IE LE (see [NOTICE.md](NOTICE.md)). This file lists what
 it adds or changes, newest first.
 
+## 0.15.1
+
+- Auto-loot diagnosis: with `bHLDebug=1` the log says why auto-loot is stopped (off, no activation mode, in combat, loot
+  window open), counts the objects it ignored by reason, and records every pick-up attempt with the game's answer.
+- Auto-loot now activates objects through the game's native `ObjectReference.Activate` (the way other mods do), with the
+  engine function as fallback.
+
 ## 0.15
 
 - **MCM reorganized into five pages** (General, Controls, Highlight, Auto-loot, Corpses). The menu is in English by
