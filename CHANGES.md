@@ -3,6 +3,13 @@
 Better Looting is an improved version of QuickLoot IE LE (see [NOTICE.md](NOTICE.md)). This file lists what
 it adds or changes, newest first.
 
+## 0.15.2
+
+- New defaults for auto-loot: it works while you hold E (A on the gamepad), together with the area scan, which now also
+  has A on the gamepad; hold time 500 ms. Auto-loot stays off until turned on in the MCM.
+- Every type picks up by default, except spell tomes, other books and ore veins (skill books are on); the auto-loot glow is off
+  for all types.
+
 ## 0.15.1
 
 - Auto-loot diagnosis: with `bHLDebug=1` the log says why auto-loot is stopped (off, no activation mode, in combat, loot

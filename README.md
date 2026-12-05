@@ -66,7 +66,7 @@ that the shaders and the textures were found, and the loot window functions leve
 | Take all | C | X |
 | Search (open the container) | R | Back |
 | Scroll the list | mouse wheel / zoom keys | D-pad |
-| Area scan (loot window closed) | hold E for 500 ms | (none by default) |
+| Area scan and auto-loot (loot window closed) | hold E for 500 ms | hold A for 500 ms |
 
 All of the above, except scrolling, can be changed in the MCM (page **Keys**): each action has a key and a modifier
 (none, Shift, Ctrl, Alt) for keyboard and mouse, and a button and a modifier (none, LB, RB, LT, RT) for the gamepad.
@@ -98,11 +98,14 @@ the **Highlight** page. Everything is off until you turn a type on.
   hand: name filters (`exact:`, `contains:`, `starts:`, `ends:`), form filters (`Plugin.esp|0x...`), and forbid lists for
   forms, names and activators (flora and ore veins).
 - **Activation:** always on (MCM), a key or gamepad button that turns it on and off, or a key or button you hold. By
-  default there are no keys: set them in the MCM.
+  default you hold **E** (**A** on the gamepad), the same key as the area scan: one gesture lights things up and picks them
+  up. Auto-loot itself is off until you turn it on in the MCM.
+- **Defaults:** every type is set to pick up, except spell tomes, other books and ore veins (opening a book interrupts
+  the game and mining needs a pickaxe); skill books are on. The auto-loot glow is off for all types, because the area scan
+  already lights things up; turn it on per type if you want the two separate.
 - **Notes:** books open when they are picked up (so those types are better left off); pick-ups are rate limited and an
   object that cannot be picked up is not retried for 15 seconds.
-- **If it picks nothing up:** (1) turn on **Auto-loot** and also **Always on**, or set a toggle or hold key (there are none
-  by default); (2) turn **Pick up** on for at least one type in the Auto-loot page; (3) stand within the pick-up radius
+- **If it picks nothing up:** (1) turn on **Auto-loot** (it then works while you hold E or A, or all the time with **Always on**); (2) turn **Pick up** on for at least one type in the Auto-loot page; (3) stand within the pick-up radius
   (200 by default), out of combat and with the loot window closed; (4) it never takes what is owned by someone. For a
   diagnosis, set `bHLDebug=1` in `BetterLooting.ini` and read `BetterLooting.log`: it says why auto-loot is paused and
   counts the objects it ignored, and for each attempt whether the game accepted the activation.

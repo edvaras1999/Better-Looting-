@@ -82,7 +82,7 @@ int		Settings::iPadEquipRight = 0x8000;		// RB + Y
 int		Settings::iPadModEquipRight = 0x200;
 int		Settings::iPadEquipLeft = 0x8000;		// LB + Y
 int		Settings::iPadModEquipLeft = 0x100;
-int		Settings::iHLScanPad = 0;
+int		Settings::iHLScanPad = 0x1000;			// A (manter)
 
 bool	Settings::bHLCorpseFilter = false;
 bool	Settings::bHLCFQuest = true;
@@ -98,11 +98,11 @@ bool	Settings::bALAlways = false;
 int		Settings::iALPickupRadius = 200;
 int		Settings::iALGlowRadius = 1500;
 int		Settings::iALMaxPerTick = 2;
-int		Settings::iALHoldMs = 300;
+int		Settings::iALHoldMs = 500;
 int		Settings::iALToggleKey = 0;
-int		Settings::iALHoldKey = 0;
+int		Settings::iALHoldKey = 18;				// E (manter)
 int		Settings::iALPadToggle = 0;
-int		Settings::iALPadHold = 0;
+int		Settings::iALPadHold = 0x1000;			// A (manter)
 
 int		Settings::iControlsView = 0;
 int		Settings::iHLCorpseGlow = 4;
@@ -198,7 +198,7 @@ namespace
 		{ "iPadModEquipRight",		&Settings::iPadModEquipRight,		false,	512, 0, 65535 },
 		{ "iPadEquipLeft",		&Settings::iPadEquipLeft,		false,	32768, 0, 65535 },
 		{ "iPadModEquipLeft",		&Settings::iPadModEquipLeft,		false,	256, 0, 65535 },
-		{ "iHLScanPad",		&Settings::iHLScanPad,		false,	0, 0, 65535 },
+		{ "iHLScanPad",		&Settings::iHLScanPad,		false,	4096, 0, 65535 },
 		{ "bHLCorpseFilter",		&Settings::bHLCorpseFilter,		true,	0, 0, 1 },
 		{ "bHLCFQuest",		&Settings::bHLCFQuest,		true,	1, 0, 1 },
 		{ "bHLCFKey",		&Settings::bHLCFKey,		true,	1, 0, 1 },
@@ -212,11 +212,11 @@ namespace
 		{ "iALPickupRadius",		&Settings::iALPickupRadius,			false,	200, 50, 1000 },
 		{ "iALGlowRadius",			&Settings::iALGlowRadius,			false,	1500, 300, 5000 },
 		{ "iALMaxPerTick",			&Settings::iALMaxPerTick,			false,	2, 1, 10 },
-		{ "iALHoldMs",				&Settings::iALHoldMs,				false,	300, 0, 2000 },
+		{ "iALHoldMs",				&Settings::iALHoldMs,				false,	500, 0, 2000 },
 		{ "iALToggleKey",			&Settings::iALToggleKey,			false,	0, 0, 511 },
-		{ "iALHoldKey",				&Settings::iALHoldKey,				false,	0, 0, 511 },
+		{ "iALHoldKey",				&Settings::iALHoldKey,				false,	18, 0, 511 },
 		{ "iALPadToggle",			&Settings::iALPadToggle,			false,	0, 0, 65535 },
-		{ "iALPadHold",				&Settings::iALPadHold,				false,	0, 0, 65535 },
+		{ "iALPadHold",				&Settings::iALPadHold,				false,	4096, 0, 65535 },
 		{ "iControlsView",			&Settings::iControlsView,			false,	0, 0, 2 },
 		{ "iHLCorpseGlow",			&Settings::iHLCorpseGlow,			false,	4, 0, 6 },
 		{ "iVisual",				&Settings::iVisual,					false,	0,		0,		1 },
