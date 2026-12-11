@@ -1,4 +1,8 @@
 ﻿#include <SKSE.h>
+#ifndef NOMINMAX
+#define NOMINMAX
+#endif
+#include <Windows.h>		// GetAsyncKeyState e as teclas virtuais (VK_...)
 #include <SKSE/DebugLog.h>
 #include <SKSE/GameForms.h>
 #include <SKSE/GameObjects.h>
