@@ -3,6 +3,16 @@
 Better Looting is an improved version of QuickLoot IE LE (see [NOTICE.md](NOTICE.md)). This file lists what
 it adds or changes, newest first.
 
+## 0.16
+
+- **Fix: "take one at a time" without pressing a modifier.** Modifier keys (Shift, Ctrl, Alt) were followed through input events,
+  and a missed key release (typically after Alt+Tab) left Alt "stuck", so E took a single item. The real keyboard state is read
+  now, and gamepad modifiers are forgotten while the loot window is closed.
+- **Auto-loot:** the toggle key can switch it on for a time (`iALTimedMinutes`, 0 to 30 minutes); it picks up to 10 items per pass
+  by default (up to 50) nearest first; the hold key works every 0.2 s; classification is cached per object kind and names are only
+  prepared when a list needs them; `bHLDebug=1` logs the time of each pass.
+- **Highlight module switch** in the MCM and in the INI (`bHLModule`): off means no glow and no work.
+
 ## 0.15.2
 
 - New defaults for auto-loot: it works while you hold E (A on the gamepad), together with the area scan, which now also

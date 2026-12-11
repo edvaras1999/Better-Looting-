@@ -123,10 +123,10 @@ EndFunction
 
 Function BuildTables()
 	lang = BetterLootingNative.GetInt("iLanguage", 0)
-	tKey = new string[27]
-	tEN = new string[27]
-	tPT = new string[27]
-	tOpt = new int[27]
+	tKey = new string[28]
+	tEN = new string[28]
+	tPT = new string[28]
+	tOpt = new int[28]
 	tKey[0] = "bDisableInCombat"
 	tEN[0] = "Disable in combat"
 	tPT[0] = "Desativar em combate"
@@ -208,14 +208,17 @@ Function BuildTables()
 	tKey[26] = "bHLCFConsumables"
 	tEN[26] = "Interesting: potions, food, ingredients and scrolls"
 	tPT[26] = "Interessante: pocoes, comida, ingredientes e pergaminhos"
-	sKey = new string[21]
-	sEN = new string[21]
-	sPT = new string[21]
-	sMin = new float[21]
-	sMax = new float[21]
-	sStep = new float[21]
-	sFmt = new string[21]
-	sOpt = new int[21]
+	tKey[27] = "bHLModule"
+	tEN[27] = "Highlight module (turn off to disable every glow)"
+	tPT[27] = "Modulo de realce (desligue para desativar todos os brilhos)"
+	sKey = new string[22]
+	sEN = new string[22]
+	sPT = new string[22]
+	sMin = new float[22]
+	sMax = new float[22]
+	sStep = new float[22]
+	sFmt = new string[22]
+	sOpt = new int[22]
 	sKey[0] = "iScale"
 	sEN[0] = "Window scale"
 	sPT[0] = "Escala da janela"
@@ -350,10 +353,10 @@ Function BuildTables()
 	sStep[18] = 100.0
 	sFmt[18] = "{0}"
 	sKey[19] = "iALMaxPerTick"
-	sEN[19] = "Maximum pick-ups every half second"
-	sPT[19] = "Maximo de apanhas a cada meio segundo"
+	sEN[19] = "Maximum pick-ups per pass"
+	sPT[19] = "Maximo de apanhas por passagem"
 	sMin[19] = 1.0
-	sMax[19] = 10.0
+	sMax[19] = 50.0
 	sStep[19] = 1.0
 	sFmt[19] = "{0}"
 	sKey[20] = "iALHoldMs"
@@ -363,6 +366,13 @@ Function BuildTables()
 	sMax[20] = 2000.0
 	sStep[20] = 50.0
 	sFmt[20] = "{0} ms"
+	sKey[21] = "iALTimedMinutes"
+	sEN[21] = "Auto-loot toggle key: stay on for (0 = until pressed again)"
+	sPT[21] = "Apanhar automatico, tecla de ligar: ficar ligado durante (0 = ate carregar outra vez)"
+	sMin[21] = 0.0
+	sMax[21] = 30.0
+	sStep[21] = 1.0
+	sFmt[21] = "{0} min"
 	aKey = new string[10]
 	aMod = new string[10]
 	aEN = new string[10]
@@ -986,6 +996,8 @@ Function DrawControls()
 EndFunction
 
 Function DrawHighlight()
+	AddHeaderOption(L("Highlight module", "Modulo de realce"))
+	AddToggleRange(27, 27)
 	AddHeaderOption(L("Crosshair highlight", "Realce na mira"))
 	AddToggleRange(12, 14)
 	AddSliderRange(9, 9)
@@ -1008,7 +1020,7 @@ Function DrawAutoLoot()
 	AddToggleRange(16, 17)
 	AddSliderRange(17, 18)
 	AddSliderRange(19, 19)
-	AddEmptyOption()
+	AddSliderRange(21, 21)
 	AddTextOption(L("Keys and buttons: see the Controls page.", "Teclas e botoes: ver a pagina Controlos."), "")
 	AddTextOption(L("Glow colors: see the Highlight page.", "Cores do brilho: ver a pagina Realce."), "")
 	AddHeaderOption(L("Rules by group", "Regras por grupo"))

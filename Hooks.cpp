@@ -316,12 +316,14 @@ public:
 		return 0;
 	}
 
-	// 0 = nenhum, 1 = Shift, 2 = Ctrl, 3 = Alt; 99 = combinacao que nao usamos
-	static int ActiveModifier(const bool *a_down)
+	// 0 = nenhum, 1 = Shift, 2 = Ctrl, 3 = Alt; 99 = combinacao que nao usamos.
+	// Le o estado REAL das teclas no Windows: seguir so os eventos deixava um modificador "preso" (por exemplo o Alt,
+	// depois de sair do jogo com Alt+Tab, em que o evento de soltar se perde) e o E passava a ser "pegar so um".
+	static int ActiveModifier(const bool *)
 	{
-		const bool shift = a_down[42] || a_down[54];
-		const bool ctrl = a_down[29] || a_down[157];
-		const bool alt = a_down[56] || a_down[184];
+		const bool shift = (GetAsyncKeyState(VK_LSHIFT) & 0x8000) || (GetAsyncKeyState(VK_RSHIFT) & 0x8000);
+		const bool ctrl = (GetAsyncKeyState(VK_LCONTROL) & 0x8000) || (GetAsyncKeyState(VK_RCONTROL) & 0x8000);
+		const bool alt = (GetAsyncKeyState(VK_LMENU) & 0x8000) || (GetAsyncKeyState(VK_RMENU) & 0x8000);
 
 		if (!shift && !ctrl && !alt) return 0;
 		if (shift && !ctrl && !alt) return 1;
@@ -369,6 +371,16 @@ public:
 
 		LootMenu *lootMenu = LootMenu::GetSingleton();
 		const bool visible = (lootMenu && lootMenu->IsVisible());
+
+		// os modificadores do comando so contam com a janela aberta; fora dela esquece-se o que ficou "preso"
+		// (se o botao continua premido, os eventos de repeticao voltam a marca-lo na mesma passagem)
+		if (!visible)
+		{
+			s_padLB = false;
+			s_padRB = false;
+			s_padLT = false;
+			s_padRT = false;
+		}
 
 		// teclas e botoes de Ativar e de Empunhar arma do jogo
 		int gameActivate = -1, gameReady = -1, gamePadActivate = -1, gamePadReady = -1;

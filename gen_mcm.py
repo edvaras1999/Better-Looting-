@@ -34,6 +34,7 @@ T = [
     ('bHLCFEnchanted', 'Interesting: enchanted weapons and armor', 'Interessante: armas e armaduras encantadas'),
     ('bHLCFBooks', 'Interesting: books', 'Interessante: livros'),
     ('bHLCFConsumables', 'Interesting: potions, food, ingredients and scrolls', 'Interessante: pocoes, comida, ingredientes e pergaminhos'),
+    ('bHLModule', 'Highlight module (turn off to disable every glow)', 'Modulo de realce (desligue para desativar todos os brilhos)'),
 ]
 # sliders (definicoes i...): chave, EN, PT, min, max, passo, formato
 S = [
@@ -56,8 +57,9 @@ S = [
     ('iHLCMinValue', 'Interesting: minimum item value (0 = off)', 'Interessante: valor minimo do item (0 = desligado)', 0, 5000, 50, '{0}'),
     ('iALPickupRadius', 'Auto-loot pick-up radius', 'Raio de apanhar do apanhar automatico', 50, 1000, 10, '{0}'),
     ('iALGlowRadius', 'Auto-loot glow radius', 'Raio do brilho do apanhar automatico', 300, 5000, 100, '{0}'),
-    ('iALMaxPerTick', 'Maximum pick-ups every half second', 'Maximo de apanhas a cada meio segundo', 1, 10, 1, '{0}'),
+    ('iALMaxPerTick', 'Maximum pick-ups per pass', 'Maximo de apanhas por passagem', 1, 50, 1, '{0}'),
     ('iALHoldMs', 'Auto-loot: time to hold the key (0 = one tap)', 'Apanhar automatico: tempo a manter a tecla (0 = um toque)', 0, 2000, 50, '{0} ms'),
+    ('iALTimedMinutes', 'Auto-loot toggle key: stay on for (0 = until pressed again)', 'Apanhar automatico, tecla de ligar: ficar ligado durante (0 = ate carregar outra vez)', 0, 30, 1, '{0} min'),
 ]
 # teclado e rato: chave, modificador, EN, PT
 A = [
@@ -136,11 +138,11 @@ TEMPLATE = open(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'mcm_te
 out = TEMPLATE.replace('@@INIT_TABLES@@', init_tables())
 out = out.replace('@@T_LAST_BEHAVIOR@@', str(tix('bCloseIfEmpty')))
 for name in ['bShowValue', 'bShowItemIcons', 'bSortByCategory', 'bSortWeightlessFirst', 'bHLEnabled', 'bHLIgnoreUnnamed',
-             'bHLScanEnabled', 'bAutoLoot', 'bALAlways', 'bHLCorpses', 'bHLCorpseAlways', 'bHLCorpseFilter', 'bHLCFConsumables', 'bHLCorpseHideSearched']:
+             'bHLScanEnabled', 'bAutoLoot', 'bALAlways', 'bHLCorpses', 'bHLCorpseAlways', 'bHLCorpseFilter', 'bHLCFConsumables', 'bHLCorpseHideSearched', 'bHLModule']:
     out = out.replace('@@T_%s@@' % name, str(tix(name)))
 for name in ['iScale', 'iItemLimit', 'iOffsetX', 'iOffsetY', 'iAlphaNormal', 'iAlphaEmpty', 'iSearchHoldMs', 'iHLCrosshairMs',
              'iHLScanHoldMs', 'iHLScanRadius', 'iHLScanMax', 'iHLCorpseMaxDist', 'iHLFillPercent', 'iHLCMinValue',
-             'iALPickupRadius', 'iALGlowRadius', 'iALMaxPerTick', 'iALHoldMs']:
+             'iALPickupRadius', 'iALGlowRadius', 'iALMaxPerTick', 'iALHoldMs', 'iALTimedMinutes']:
     out = out.replace('@@S_%s@@' % name, str(six(name)))
 out = out.replace('@@NCAT@@', str(len(C))).replace('@@NTYPES@@', '30')
 dst = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'papyrus', 'src', 'BetterLootingMCM.psc')

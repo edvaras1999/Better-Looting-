@@ -89,7 +89,9 @@ struct Settings
 	static bool	bALAlways;			// funciona sempre (sem tecla)
 	static int	iALPickupRadius;	// raio para apanhar
 	static int	iALGlowRadius;		// raio para o brilho
-	static int	iALMaxPerTick;		// maximo de apanhas por passagem (meio segundo)
+	static int	iALMaxPerTick;		// maximo de apanhas por passagem
+	static int	iALTimedMinutes;	// a tecla de ligar/desligar liga por este tempo (0 = ate carregar outra vez)
+	static bool	bHLModule;			// modulo de realce (desligado: nenhum brilho, nenhum trabalho)
 	static int	iALHoldMs;			// tempo a manter a tecla premida
 	static int	iALToggleKey;		// tecla que liga/desliga (0 = nenhuma; codigos como as outras teclas)
 	static int	iALHoldKey;			// tecla que se mantem premida (0 = nenhuma)

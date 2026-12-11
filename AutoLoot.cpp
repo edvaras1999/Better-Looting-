@@ -91,6 +91,12 @@ namespace
 	std::set<UInt32>			g_forbidActivatorForms;
 
 	bool						g_toggled = false;
+	DWORD						g_toggleUntil = 0;			// 0 = ate carregar outra vez
+	std::map<UInt32, int>		g_typeCache;				// tipo de cada formulario base (a classificacao nao se repete)
+	double						g_timeSum = 0.0;
+	double						g_timeMax = 0.0;
+	int							g_timeRuns = 0;
+	DWORD						g_timeLogAt = 0;
 	bool						g_holdReady[2] = { false, false };
 	bool						g_holdDown[2] = { false, false };
 	std::map<UInt32, DWORD>		g_attempts;		// ultima tentativa de apanhar cada referencia
@@ -398,6 +404,20 @@ namespace
 		return -1;
 	}
 
+	// a classificacao e a mesma para todas as referencias do mesmo formulario base: guarda-se
+	int ClassifyCached(TESObjectREFR *ref)
+	{
+		const UInt32 baseId = ref->baseForm->formID;
+		std::map<UInt32, int>::iterator it = g_typeCache.find(baseId);
+		if (it != g_typeCache.end())
+			return it->second;
+
+		const char *raw = ref->GetReferenceName();
+		const int type = ClassifyRef(ref, Lower(raw ? raw : ""));
+		g_typeCache[baseId] = type;
+		return type;
+	}
+
 	bool IsWeaponType(int t) { return t == kWeapon1H || t == kWeapon2H || t == kBow || t == kStaff || t == kAmmo; }
 	bool IsArmorType(int t) { return t == kArmorHeavy || t == kArmorLight || t == kShield || t == kJewelry || t == kClothing; }
 
@@ -480,6 +500,13 @@ namespace
 			return false;
 		}
 
+		const int type = ClassifyCached(ref);
+		if (type < 0)
+		{
+			++g_stat.notTracked;
+			return false;
+		}
+
 		const char *rawName = ref->GetReferenceName();
 		if (!rawName || !rawName[0])
 		{
@@ -487,13 +514,10 @@ namespace
 			return false;
 		}
 
-		const std::string name = Lower(rawName);
-		const int type = ClassifyRef(ref, name);
-		if (type < 0)
-		{
-			++g_stat.notTracked;
-			return false;
-		}
+		// o nome so se prepara se alguma lista o usar
+		std::string name;
+		if (!g_forbidNames.empty() || !g_allowNames.empty() || !g_forbidActivatorNames.empty())
+			name = Lower(rawName);
 
 		// nunca apanha o que tem dono (seria roubar)
 		if (ref->IsOffLimits())
@@ -717,6 +741,10 @@ namespace
 		for (int e = 0; e < 4; ++e)
 			g_extraGlow[e] = 1;
 
+		g_typeCache.clear();
+		g_toggled = false;
+		g_toggleUntil = 0;
+
 		g_allowNames.clear();
 		g_forbidNames.clear();
 		g_forbidActivatorNames.clear();
@@ -822,6 +850,36 @@ void AutoLoot::Load()
 }
 
 
+namespace
+{
+	double NowMs()
+	{
+		static LARGE_INTEGER freq = { 0 };
+		if (!freq.QuadPart)
+			QueryPerformanceFrequency(&freq);
+		LARGE_INTEGER t;
+		QueryPerformanceCounter(&t);
+		return (double)t.QuadPart * 1000.0 / (double)freq.QuadPart;
+	}
+
+	// ligado pela tecla de alternar (com ou sem limite de tempo)
+	bool ToggleOn(DWORD a_now)
+	{
+		if (!g_toggled)
+			return false;
+
+		if (g_toggleUntil != 0 && (int)(a_now - g_toggleUntil) >= 0)
+		{
+			g_toggled = false;
+			g_toggleUntil = 0;
+			Notify((Settings::iLanguage == 1) ? "Apanhar automatico desligado (tempo acabado)." : "Auto-loot off (time is up).");
+			return false;
+		}
+		return true;
+	}
+}
+
+
 void AutoLoot::Tick()
 {
 	if (!Settings::bAutoLoot)
@@ -831,7 +889,9 @@ void AutoLoot::Tick()
 		return;
 	}
 
-	const bool active = Settings::bALAlways || g_toggled || g_holdReady[0] || g_holdReady[1];
+	const DWORD now = GetTickCount();
+	const bool toggled = ToggleOn(now);
+	const bool active = Settings::bALAlways || toggled || g_holdReady[0] || g_holdReady[1];
 	if (!active)
 	{
 		if (Settings::bHLDebug && LogDue(10000))
@@ -839,13 +899,31 @@ void AutoLoot::Tick()
 		return;
 	}
 
+	// com a tecla premida trabalha mais depressa (o jogador esta a participar); ligado de forma continua, de meio em meio segundo
+	const DWORD interval = (Settings::bALAlways || toggled) ? 500 : 200;
 	static DWORD s_last = 0;
-	const DWORD now = GetTickCount();
-	if (now - s_last < 500)
+	if (now - s_last < interval)
 		return;
 
 	s_last = now;
+
+	const double t0 = NowMs();
 	Run();
+	const double dt = NowMs() - t0;
+
+	g_timeSum += dt;
+	++g_timeRuns;
+	if (dt > g_timeMax)
+		g_timeMax = dt;
+
+	if (Settings::bHLDebug && now - g_timeLogAt > 3000)
+	{
+		g_timeLogAt = now;
+		_MESSAGE("AutoLoot: tempo por passagem: media %.3f ms, maximo %.3f ms, em %d passagens", g_timeSum / g_timeRuns, g_timeMax, g_timeRuns);
+		g_timeSum = 0.0;
+		g_timeMax = 0.0;
+		g_timeRuns = 0;
+	}
 }
 
 
@@ -861,10 +939,25 @@ void AutoLoot::OnToggleKey(bool a_lootMenuVisible)
 	}
 
 	g_toggled = !g_toggled;
-	if (Settings::iLanguage == 1)
-		Notify(g_toggled ? "Apanhar automatico ligado." : "Apanhar automatico desligado.");
+	g_toggleUntil = 0;
+
+	if (!g_toggled)
+	{
+		Notify((Settings::iLanguage == 1) ? "Apanhar automatico desligado." : "Auto-loot off.");
+		return;
+	}
+
+	char text[80];
+	if (Settings::iALTimedMinutes > 0)
+	{
+		g_toggleUntil = GetTickCount() + (DWORD)Settings::iALTimedMinutes * 60000;
+		sprintf_s(text, (Settings::iLanguage == 1) ? "Apanhar automatico ligado por %d min." : "Auto-loot on for %d min.", Settings::iALTimedMinutes);
+	}
 	else
-		Notify(g_toggled ? "Auto-loot on." : "Auto-loot off.");
+	{
+		sprintf_s(text, "%s", (Settings::iLanguage == 1) ? "Apanhar automatico ligado." : "Auto-loot on.");
+	}
+	Notify(text);
 }
 
 
@@ -938,10 +1031,7 @@ int AutoLoot::CategoryOf(TESObjectREFR *a_ref)
 	if (!a_ref || !a_ref->baseForm)
 		return -1;
 
-	const char *raw = a_ref->GetReferenceName();
-	const std::string name = Lower(raw ? raw : "");
-
-	const int type = ClassifyRef(a_ref, name);
+	const int type = ClassifyCached(a_ref);
 	if (type >= 0)
 		return type;
 

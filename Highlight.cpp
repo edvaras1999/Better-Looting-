@@ -175,7 +175,7 @@ namespace
 
 	void OnCrosshair(TESObjectREFR *ref)
 	{
-		if (!g_ready || !Settings::bHLEnabled || !ref || ref == g_thePlayer || !ref->baseForm)
+		if (!g_ready || !Settings::bHLModule || !Settings::bHLEnabled || !ref || ref == g_thePlayer || !ref->baseForm)
 			return;
 
 		// cadaver com loot na mira: brilha na cor dos cadaveres
@@ -451,7 +451,7 @@ namespace
 	// varre as celulas carregadas a volta do jogador e realca o que encontra
 	void Scan(bool corpsesOnly)
 	{
-		if (!g_ready || (!corpsesOnly && !Settings::bHLScanEnabled) || !g_thePlayer || !g_thePlayer->parentCell)
+		if (!g_ready || !Settings::bHLModule || (!corpsesOnly && !Settings::bHLScanEnabled) || !g_thePlayer || !g_thePlayer->parentCell)
 			return;
 
 		const float px = g_thePlayer->pos.x;
@@ -602,7 +602,7 @@ void Highlight::OnScanKey(bool a_down, bool a_up, float a_heldSeconds, bool a_lo
 
 	const int idx = a_pad ? 1 : 0;
 
-	if (!g_ready || !Settings::bHLScanEnabled)
+	if (!g_ready || !Settings::bHLModule || !Settings::bHLScanEnabled)
 	{
 		s_active[idx] = false;
 		return;
@@ -642,7 +642,7 @@ void Highlight::OnScanKey(bool a_down, bool a_up, float a_heldSeconds, bool a_lo
 
 void Highlight::Tick()
 {
-	if (!g_ready || !Settings::bHLCorpseAlways || !Settings::bHLCorpses)
+	if (!g_ready || !Settings::bHLModule || !Settings::bHLCorpseAlways || !Settings::bHLCorpses)
 		return;
 
 	static DWORD s_last = 0;
@@ -726,7 +726,7 @@ void Highlight::RegisterSerialization(const SKSESerializationInterface *a_intfc)
 
 void Highlight::Glow(TESObjectREFR *a_ref, int a_color, float a_seconds)
 {
-	if (!g_ready || !a_ref)
+	if (!g_ready || !Settings::bHLModule || !a_ref)
 		return;
 
 	const UInt32 scanSlots = kSlots - kCrosshairSlots;

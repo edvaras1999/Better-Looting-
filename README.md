@@ -9,7 +9,7 @@ Look at a chest, a barrel or a body and its contents show up in a small window n
 Take one item, take everything, use or equip it, or open the container the usual way, without going through
 the inventory screen. Hold a key to light up nearby loot and lootable corpses.
 
-> Status: **v0.15**. Early versions are tested by one person; expect rough edges. See [CHANGES.md](CHANGES.md).
+> Status: **v0.16**. Early versions are tested by one person; expect rough edges. See [CHANGES.md](CHANGES.md).
 
 ## Features
 
@@ -97,6 +97,11 @@ the **Highlight** page. Everything is off until you turn a type on.
 - **Rules file:** `BetterLooting_AutoLoot.ini` holds the per-type values (the MCM edits them) and the lists you edit by
   hand: name filters (`exact:`, `contains:`, `starts:`, `ends:`), form filters (`Plugin.esp|0x...`), and forbid lists for
   forms, names and activators (flora and ore veins).
+- **Timed mode:** the toggle key can switch auto-loot on for a set time (1 to 30 minutes, "Auto-loot toggle key: stay on
+  for") and it turns itself off with a message. Holding the key works only while you hold it, and works faster (every 0.2 s).
+- **Speed and cost:** it picks up, nearest first, up to 10 items per pass (up to 50), and it only works while active. Item types
+  are remembered per kind of object and names are only prepared when a name list needs them. With `bHLDebug=1` the log shows the
+  time each pass takes, in milliseconds.
 - **Activation:** always on (MCM), a key or gamepad button that turns it on and off, or a key or button you hold. By
   default you hold **E** (**A** on the gamepad), the same key as the area scan: one gesture lights things up and picks them
   up. Auto-loot itself is off until you turn it on in the MCM.
@@ -120,7 +125,7 @@ writes to. The menu is in English; Portuguese is optional (page General), never 
   position, opacity, columns and icons).
 - **Controls**: all keys, buttons and modifiers, for the keyboard and mouse or for the gamepad. By default it shows the
   device you used last (changeable in General).
-- **Highlight**: the crosshair highlight, the area scan, and the glow color of every category (Off, Classic, Gold, White,
+- **Highlight**: a master switch for the whole module (off = no glow and no work), the crosshair highlight, the area scan, and the glow color of every category (Off, Classic, Gold, White,
   Green, Cyan, Red). Doors, containers, activators and furniture are Classic by default.
 - **Auto-loot**: the switch, radii and rules by group (pick up, glow, limits).
 - **Corpses**: corpse glow, distance, searched corpses, always-on highlight and loot filters.

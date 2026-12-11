@@ -97,7 +97,9 @@ bool	Settings::bAutoLoot = false;
 bool	Settings::bALAlways = false;
 int		Settings::iALPickupRadius = 200;
 int		Settings::iALGlowRadius = 1500;
-int		Settings::iALMaxPerTick = 2;
+int		Settings::iALMaxPerTick = 10;
+int		Settings::iALTimedMinutes = 0;
+bool	Settings::bHLModule = true;
 int		Settings::iALHoldMs = 500;
 int		Settings::iALToggleKey = 0;
 int		Settings::iALHoldKey = 18;				// E (manter)
@@ -211,7 +213,9 @@ namespace
 		{ "bALAlways",				&Settings::bALAlways,				true,	0, 0, 1 },
 		{ "iALPickupRadius",		&Settings::iALPickupRadius,			false,	200, 50, 1000 },
 		{ "iALGlowRadius",			&Settings::iALGlowRadius,			false,	1500, 300, 5000 },
-		{ "iALMaxPerTick",			&Settings::iALMaxPerTick,			false,	2, 1, 10 },
+		{ "iALMaxPerTick",			&Settings::iALMaxPerTick,			false,	10, 1, 50 },
+		{ "iALTimedMinutes",		&Settings::iALTimedMinutes,		false,	0, 0, 30 },
+		{ "bHLModule",				&Settings::bHLModule,				true,	1, 0, 1 },
 		{ "iALHoldMs",				&Settings::iALHoldMs,				false,	500, 0, 2000 },
 		{ "iALToggleKey",			&Settings::iALToggleKey,			false,	0, 0, 511 },
 		{ "iALHoldKey",				&Settings::iALHoldKey,				false,	18, 0, 511 },
