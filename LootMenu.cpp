@@ -523,7 +523,13 @@ EventResult LootMenu::ReceiveEvent(MenuOpenCloseEvent *evn, BSTEventSource<MenuO
 
 EventResult LootMenu::ReceiveEvent(SKSECrosshairRefEvent *evn, BSTEventSource<SKSECrosshairRefEvent> *src)
 {
-	if (evn->crosshairRef && CanOpen(evn->crosshairRef))
+	const bool canOpen = evn->crosshairRef && CanOpen(evn->crosshairRef);
+
+	if (Settings::bHLDebug)
+		_MESSAGE("Mira: alvo %08X, pode abrir=%d, aberto=%d, visivel=%d",
+			evn->crosshairRef ? evn->crosshairRef->formID : 0, canOpen ? 1 : 0, IsOpen() ? 1 : 0, IsVisible() ? 1 : 0);
+
+	if (canOpen)
 	{
 		Open(evn->crosshairRef);
 	}
@@ -686,6 +692,43 @@ bool LootMenu::Open(TESObjectREFR *a_ref)
 
 	return true;
 }
+
+// A janela pode ficar aberta mas escondida (por exemplo depois de um menu do jogo) sem que a mira mude, e como o
+// jogo so avisa quando o alvo muda, so voltava ao afastar-se. Aqui volta a mostra-la, so se a mira continua no
+// mesmo alvo e nao ha nenhum menu a pausar o jogo.
+void LootMenu::HealVisibility()
+{
+	BSSpinLockGuard guard(ms_lock);
+
+	if (!m_containerRef || !m_targetRef || !view || view->GetVisible())
+		return;
+
+	MenuManager *mm = MenuManager::GetSingleton();
+	if (!mm || mm->numPauseGame > 0 || mm->numStopCrosshairUpdate > 0)
+		return;
+
+	CrosshairRefHandleHolder *holder = CrosshairRefHandleHolder::GetSingleton();
+	if (!holder)
+		return;
+
+	const RefHandle handle = holder->CrosshairRefHandle();
+	if (handle == g_invalidRefHandle)
+		return;
+
+	TESObjectREFRPtr refPtr;
+	if (!TESObjectREFR::LookupByHandle(handle, refPtr))
+		return;
+
+	TESObjectREFR *current = refPtr;
+	if (current != m_targetRef)
+		return;
+
+	view->SetVisible(true);
+
+	if (Settings::bHLDebug)
+		_MESSAGE("Mira: a janela estava escondida com a mira ainda no alvo %08X; voltou a mostrar", current->formID);
+}
+
 
 void LootMenu::Close()
 {

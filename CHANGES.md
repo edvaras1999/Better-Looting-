@@ -3,6 +3,14 @@
 Better Looting is an improved version of QuickLoot IE LE (see [NOTICE.md](NOTICE.md)). This file lists what
 it adds or changes, newest first.
 
+## 0.16.2
+
+- Loot window hidden while still aiming at the target: if the window is open but hidden, nothing pauses the game and the
+  crosshair is still on the same target, it is shown again (checked 10 times a second). Before, it only came back after
+  walking away and looking again.
+- With `bHLDebug=1` the log records every crosshair event (target, whether it can open, open and visible state), to find what
+  hides the window.
+
 ## 0.16
 
 - **Fix: "take one at a time" without pressing a modifier.** Modifier keys (Shift, Ctrl, Alt) were followed through input events,

@@ -250,6 +250,19 @@ public:
 		Highlight::Tick();
 		AutoLoot::Tick();
 
+		// a janela de loot nunca fica escondida com a mira ainda no alvo (verifica-se 10 vezes por segundo)
+		{
+			static DWORD s_lastHeal = 0;
+			const DWORD healNow = GetTickCount();
+			if (healNow - s_lastHeal > 100)
+			{
+				s_lastHeal = healNow;
+				LootMenu *healMenu = LootMenu::GetSingleton();
+				if (healMenu)
+					healMenu->HealVisibility();
+			}
+		}
+
 		if (evn && *evn)
 		{
 			FilterEvents(evn);
