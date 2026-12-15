@@ -54,6 +54,7 @@ int[] oMinX
 int oLang
 int oView
 int oVisual
+int oMode
 int oAnchorX
 int oAnchorY
 int oSortBy
@@ -157,6 +158,7 @@ Function BuildTables()
 	oLang = -1
 	oView = -1
 	oVisual = -1
+	oMode = -1
 	oAnchorX = -1
 	oAnchorY = -1
 	oSortBy = -1
@@ -170,6 +172,13 @@ string Function VisualName(int v)
 		return "Original (QuickLootIE)"
 	endif
 	return "Redesigned"
+EndFunction
+
+string Function LootModeName(int v)
+	if v == 1
+		return L("Passive (select the menu to use it)", "Passivo (selecionar o menu para o usar)")
+	endif
+	return L("Standard", "Padrao")
 EndFunction
 
 string Function LangName(int v)
@@ -427,6 +436,11 @@ Function DrawGeneral()
 	oLang = AddMenuOption(L("Language", "Idioma"), LangName(lang))
 	oView = AddMenuOption(L("Controls shown in the menu", "Controlos mostrados no menu"), ViewName(BetterLootingNative.GetInt("iControlsView", 0)))
 	oVisual = AddMenuOption(L("Loot window look", "Visual da janela de loot"), VisualName(BetterLootingNative.GetInt("iVisual", 0)))
+	AddHeaderOption(L("Loot window mode", "Modo da janela de loot"))
+	oMode = AddMenuOption(L("Mode", "Modo"), LootModeName(BetterLootingNative.GetInt("iLootMode", 0)))
+	AddToggleRange(@@T_bKeepOpenNear@@, @@T_bKeepOpenNear@@)
+	AddSliderRange(@@S_iKeepOpenDistance@@, @@S_iKeepOpenDistance@@)
+	AddToggleRange(@@T_bEngageByScroll@@, @@T_bEngageByScroll@@)
 	AddHeaderOption(L("Behavior", "Comportamento"))
 	AddToggleRange(0, @@T_LAST_BEHAVIOR@@)
 	AddHeaderOption(L("Sorting", "Ordenacao"))
@@ -463,6 +477,9 @@ Function DrawControls()
 			AddPadRow(p)
 			p += 1
 		endwhile
+		AddHeaderOption(L("Passive mode", "Modo passivo"))
+		AddHeaderOption("")
+		AddPadRow(10)
 		AddHeaderOption(L("Area scan", "Varrimento"))
 		AddHeaderOption("")
 		AddPadRow(7)
@@ -478,6 +495,9 @@ Function DrawControls()
 			AddKeyRow(k)
 			k += 1
 		endwhile
+		AddHeaderOption(L("Passive mode", "Modo passivo"))
+		AddHeaderOption("")
+		AddKeyRow(10)
 		AddHeaderOption(L("Area scan", "Varrimento"))
 		AddHeaderOption("")
 		AddKeyRow(7)
@@ -517,11 +537,12 @@ Function DrawAutoLoot()
 	AddHeaderOption(L("Auto-loot", "Apanhar automatico"))
 	AddHeaderOption("")
 	AddToggleRange(@@T_bAutoLoot@@, @@T_bALAlways@@)
-	AddSliderRange(@@S_iALPickupRadius@@, @@S_iALGlowRadius@@)
+	AddSliderRange(@@S_iALPickupRadius@@, @@S_iALPickupRadius@@)
 	AddSliderRange(@@S_iALMaxPerTick@@, @@S_iALMaxPerTick@@)
 	AddSliderRange(@@S_iALTimedMinutes@@, @@S_iALTimedMinutes@@)
-	AddTextOption(L("Keys and buttons: see the Controls page.", "Teclas e botoes: ver a pagina Controlos."), "")
-	AddTextOption(L("Glow colors: see the Highlight page.", "Cores do brilho: ver a pagina Realce."), "")
+	AddEmptyOption()
+	AddTextOption(L("When you pick something up, it picks up the rest of its category nearby.", "Quando apanhas algo, apanha o resto da categoria que esta perto."), "")
+	AddTextOption(L("Keys: Controls page. Glow colors: Highlight page.", "Teclas: pagina Controlos. Cores: pagina Realce."), "")
 	AddHeaderOption(L("Rules by group", "Regras por grupo"))
 	AddHeaderOption("")
 	oGroup = AddMenuOption(L("Group", "Grupo"), GroupName(alGroup))
@@ -533,7 +554,7 @@ Function DrawAutoLoot()
 		AddHeaderOption(L(cEN[i], cPT[i]))
 		AddHeaderOption("")
 		oPick[i] = AddToggleOption(L("Pick up", "Apanhar"), BetterLootingNative.GetRule(CatSection(i), "Pick", 0) != 0)
-		oGlow[i] = AddToggleOption(L("Glow", "Brilho"), BetterLootingNative.GetRule(CatSection(i), "Glow", 0) != 0)
+		AddEmptyOption()
 		if i < 28
 			oMinVal[i] = AddSliderOption(L("Minimum value", "Valor minimo"), BetterLootingNative.GetRule(CatSection(i), "MinValue", 0) as float, "{0}")
 			oMinVpw[i] = AddSliderOption(L("Minimum value per weight", "Valor por peso minimo"), BetterLootingNative.GetRule(CatSection(i), "MinValuePerWeight", 0) as float, "{0}")
@@ -703,6 +724,9 @@ Event OnOptionDefault(int a_option)
 		BetterLootingNative.SetInt("iVisual", 0)
 		BetterLootingNative.ApplyVisual()
 		SetMenuOptionValue(a_option, VisualName(0))
+	elseif a_option == oMode
+		BetterLootingNative.SetInt("iLootMode", 0)
+		SetMenuOptionValue(a_option, LootModeName(0))
 	elseif a_option == oView
 		BetterLootingNative.SetInt("iControlsView", 0)
 		ForcePageReset()
@@ -844,6 +868,11 @@ Event OnOptionMenuOpen(int a_option)
 		opts[0] = VisualName(0)
 		opts[1] = VisualName(1)
 		cur = BetterLootingNative.GetInt("iVisual", 0)
+	elseif a_option == oMode
+		opts = new string[2]
+		opts[0] = LootModeName(0)
+		opts[1] = LootModeName(1)
+		cur = BetterLootingNative.GetInt("iLootMode", 0)
 	elseif a_option == oAnchorX
 		opts = new string[3]
 		opts[0] = AnchorXName(0)
@@ -913,6 +942,9 @@ Event OnOptionMenuAccept(int a_option, int a_index)
 		BetterLootingNative.SetInt("iVisual", a_index)
 		BetterLootingNative.ApplyVisual()
 		SetMenuOptionValue(a_option, VisualName(a_index))
+	elseif a_option == oMode
+		BetterLootingNative.SetInt("iLootMode", a_index)
+		SetMenuOptionValue(a_option, LootModeName(a_index))
 	elseif a_option == oAnchorX
 		BetterLootingNative.SetInt("iAnchorX", a_index)
 		SetMenuOptionValue(a_option, AnchorXName(a_index))
@@ -941,9 +973,11 @@ Event OnOptionHighlight(int a_option)
 		if i == 7
 			SetInfoText(L("Hold this key to light up nearby objects and lootable corpses. Holding longer keeps refreshing the glow. A short tap still does its normal action.", "Mantenha esta tecla premida para realcar objetos e cadaveres com loot por perto. Manter mais tempo continua a refrescar o brilho. Um toque curto faz a acao normal."))
 		elseif i == 8
-			SetInfoText(L("One press turns auto-loot on or off (it needs the Auto-loot option turned on). 0 or no key = off.", "Um toque liga ou desliga o apanhar automatico (precisa da opcao Apanhar automatico ligada). 0 ou sem tecla = desligado."))
+			SetInfoText(L("One press turns auto-loot on or off. It only matters when Always on is off. 0 or no key = none.", "Um toque liga ou desliga o apanhar automatico. So conta com Sempre ligado desligado. 0 ou sem tecla = nenhuma."))
 		elseif i == 9
-			SetInfoText(L("Auto-loot works while you hold this key. 0 or no key = off.", "O apanhar automatico funciona enquanto mantiveres esta tecla premida. 0 ou sem tecla = desligado."))
+			SetInfoText(L("With Always on off, auto-loot works only while you hold this key (it can be the same as the area scan key). 0 or no key = none.", "Com Sempre ligado desligado, o apanhar automatico so funciona enquanto manteres esta tecla (pode ser a mesma do varrimento). 0 ou sem tecla = nenhuma."))
+		elseif i == 10
+			SetInfoText(L("Passive mode: this key with its modifier selects the loot menu. Before that, the keys do what the game does.", "Modo passivo: esta tecla com o modificador seleciona o menu de loot. Antes disso, as teclas fazem o que o jogo faz."))
 		else
 			SetInfoText(L("Key of this action while the loot window is open. Keyboard keys and mouse buttons work. The game does nothing else with this key while the window is open.", "Tecla desta acao com a janela de loot aberta. Funcionam teclas do teclado e botoes do rato. O jogo nao faz mais nada com esta tecla enquanto a janela esta aberta."))
 		endif
@@ -971,12 +1005,7 @@ Event OnOptionHighlight(int a_option)
 	endif
 	i = FindIn(oPick, a_option)
 	if i >= 0
-		SetInfoText(L("Pick up this type by itself. Never touches anything owned by someone, corpses or containers. Books open when picked up.", "Apanhar este tipo sozinho. Nunca toca no que tem dono, em cadaveres nem em contentores. Os livros abrem ao serem apanhados."))
-		return
-	endif
-	i = FindIn(oGlow, a_option)
-	if i >= 0
-		SetInfoText(L("Auto-loot lights up this type when it would pick it up. The color is set in the Highlight page.", "O apanhar automatico da brilho a este tipo quando o apanharia. A cor define-se na pagina Realce."))
+		SetInfoText(L("When you pick one of this type up, the others of it nearby are picked up too. Never touches anything owned by someone, corpses or containers. Books open when picked up.", "Quando apanhas um deste tipo, apanha tambem os outros perto. Nunca toca no que tem dono, em cadaveres nem em contentores. Os livros abrem ao serem apanhados."))
 		return
 	endif
 	i = FindIn(oMinVal, a_option)
@@ -994,6 +1023,8 @@ Event OnOptionHighlight(int a_option)
 		SetInfoText(L("Language of this menu. The page names on the left change when you close and reopen the menu.", "Idioma deste menu. Os nomes das paginas a esquerda mudam quando fechares e voltares a abrir o menu."))
 	elseif a_option == oView
 		SetInfoText(L("Which controls the Controls page shows: keyboard and mouse, gamepad, or the device you used last.", "Que controlos a pagina Controlos mostra: teclado e rato, comando, ou o dispositivo que usaste por ultimo."))
+	elseif a_option == oMode
+		SetInfoText(L("Standard: the window answers as soon as it shows. Passive: it only shows; E, C and R keep doing what the game does (skinning, harvesting...) until you select the menu with the key chord (Controls page) or the mouse wheel.", "Padrao: a janela responde logo que aparece. Passivo: so mostra; E, C e R continuam a fazer o que o jogo faz (esfolar, colher...) ate selecionares o menu com a combinacao de teclas (pagina Controlos) ou a roda do rato."))
 	elseif a_option == oVisual
 		SetInfoText(L("Look of the loot window. The change applies the next time the loot menu opens.", "Visual da janela de loot. A mudanca aplica-se na proxima vez que o menu de loot abrir."))
 	elseif a_option == oAnchorX

@@ -87,9 +87,8 @@ struct Settings
 	// apanhar automatico (as regras por tipo estao em BetterLooting_AutoLoot.ini)
 	static bool	bAutoLoot;			// funcao disponivel
 	static bool	bALAlways;			// funciona sempre (sem tecla)
-	static int	iALPickupRadius;	// raio para apanhar
-	static int	iALGlowRadius;		// raio para o brilho
-	static int	iALMaxPerTick;		// maximo de apanhas por passagem
+	static int	iALPickupRadius;	// raio da rajada
+	static int	iALMaxPerTick;		// maximo de itens por rajada
 	static int	iALTimedMinutes;	// a tecla de ligar/desligar liga por este tempo (0 = ate carregar outra vez)
 	static bool	bHLModule;			// modulo de realce (desligado: nenhum brilho, nenhum trabalho)
 	static int	iALHoldMs;			// tempo a manter a tecla premida
@@ -97,6 +96,16 @@ struct Settings
 	static int	iALHoldKey;			// tecla que se mantem premida (0 = nenhuma)
 	static int	iALPadToggle;		// botao do comando que liga/desliga (0 = nenhum)
 	static int	iALPadHold;			// botao do comando que se mantem premido (0 = nenhum)
+
+	// janela de loot: modo e permanencia
+	static int	iLootMode;			// 0 = padrao, 1 = passivo (so responde depois de selecionar o menu)
+	static bool	bKeepOpenNear;		// a janela fica aberta enquanto o jogador esta perto do alvo
+	static int	iKeepOpenDistance;	// distancia (unidades) ate onde a janela se mantem
+	static bool	bEngageByScroll;	// no modo passivo, a roda do rato seleciona o menu
+	static int	iEngageKey;			// tecla que seleciona o menu (com o modificador)
+	static int	iEngageMod;
+	static int	iPadEngageKey;		// botao do comando que seleciona o menu (com o modificador)
+	static int	iPadEngageMod;
 
 	// visual: 0 = Redesigned, 1 = QuickLootIE original
 	static int	iControlsView;		// controlos mostrados no MCM: 0 = automatico, 1 = teclado, 2 = comando

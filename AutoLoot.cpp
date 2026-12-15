@@ -5,6 +5,8 @@
 #include <SKSE/GameObjects.h>
 #include <SKSE/GameReferences.h>
 #include <SKSE/PapyrusInvoke.h>
+#include <SKSE/GameEvents.h>
+#include <Skyrim/Events/ScriptEvent.h>
 #include <Skyrim/SkyrimVM.h>
 #include <Skyrim/FileIO/TES.h>
 #include <Skyrim/FileIO/TESDataHandler.h>
@@ -52,7 +54,6 @@ namespace
 	struct Rule
 	{
 		bool	pick;
-		bool	glow;			// o apanhar automatico da brilho aos objetos que passam nos limiares
 		int		glowColor;		// cor do brilho da categoria: 0 desligado, 1 classico, 2 dourado, 3 branco, 4 verde, 5 ciano, 6 vermelho
 		int		minValue;
 		int		minVpw;			// valor por peso
@@ -92,6 +93,10 @@ namespace
 
 	bool						g_toggled = false;
 	DWORD						g_toggleUntil = 0;			// 0 = ate carregar outra vez
+	DWORD						g_ignoreUntil = 0;			// o que nos proprios apanhamos nao dispara outra rajada
+	DWORD						g_pendingAt = 0;			// 0 = nada por fazer; senao, momento em que a rajada pode correr
+	int							g_pendingType = -1;
+	void						RegisterPickupSink();
 	std::map<UInt32, int>		g_typeCache;				// tipo de cada formulario base (a classificacao nao se repete)
 	double						g_timeSum = 0.0;
 	double						g_timeMax = 0.0;
@@ -272,7 +277,6 @@ namespace
 	{
 		const std::string k = Lower(key);
 		if (k == "pick")					rule.pick = (value != 0);
-		else if (k == "glow")				rule.glow = (value != 0);
 		else if (k == "glowcolor")			rule.glowColor = (value < 0) ? 0 : ((value > 6) ? 6 : value);
 		else if (k == "minvalue")			rule.minValue = value < 0 ? 0 : value;
 		else if (k == "minvalueperweight")	rule.minVpw = value < 0 ? 0 : value;
@@ -470,9 +474,7 @@ namespace
 	{
 		TESObjectREFR	*ref;
 		float			dist2;
-		bool			pick;
-		bool			glow;
-		int				color;
+		int				type;
 	};
 
 	bool Evaluate(TESObjectREFR *ref, Hit &hit)
@@ -546,19 +548,13 @@ namespace
 			MatchesAny(g_allowNames, name);
 
 		hit.ref = ref;
-		hit.color = ShaderColorOfGlow(rule.glowColor);
+		hit.type = type;
 
+		// as listas de permissao apanham mesmo com o tipo desligado ou abaixo dos limiares
 		if (allowed)
-		{
-			// as listas de permissao apanham e dao brilho mesmo abaixo dos limiares ou com o tipo desligado
-			hit.pick = true;
-			hit.glow = true;
-			if (hit.color < 0)
-				hit.color = 0;
 			return true;
-		}
 
-		if (!rule.pick && !rule.glow)
+		if (!rule.pick)
 		{
 			++g_stat.noRule;
 			return false;
@@ -570,20 +566,16 @@ namespace
 			return false;
 		}
 
-		hit.pick = rule.pick;
-		hit.glow = rule.glow;
 		return true;
 	}
 
-	void VisitCell(TESObjectCELL *cell, float px, float py, float pz, std::vector<Hit> &out)
+	void VisitCell(TESObjectCELL *cell, float px, float py, float pz, int a_type, std::vector<Hit> &out)
 	{
 		if (!cell)
 			return;
 
-		const float glowRadius = (float)Settings::iALGlowRadius;
-		const float pickRadius = (float)Settings::iALPickupRadius;
-		const float maxRadius = (glowRadius > pickRadius ? glowRadius : pickRadius);
-		const float maxR2 = maxRadius * maxRadius;
+		const float radius = (float)Settings::iALPickupRadius;
+		const float r2 = radius * radius;
 
 		for (TESObjectREFR *ref : cell->objectList)
 		{
@@ -594,11 +586,11 @@ namespace
 			const float dy = ref->pos.y - py;
 			const float dz = ref->pos.z - pz;
 			const float d2 = dx * dx + dy * dy + dz * dz;
-			if (d2 > maxR2)
+			if (d2 > r2)
 				continue;
 
-			Hit hit = { nullptr, d2, false, false, 0 };
-			if (Evaluate(ref, hit))
+			Hit hit = { nullptr, d2, -1 };
+			if (Evaluate(ref, hit) && hit.type == a_type)
 			{
 				hit.dist2 = d2;
 				out.push_back(hit);
@@ -611,24 +603,26 @@ namespace
 		return a.dist2 < b.dist2;
 	}
 
-	void Run()
+	// Rajada: o jogador apanhou algo de uma categoria; apanha o resto dessa categoria dentro do raio, do mais perto
+	// para o mais longe. Corre uma unica vez por apanhar (nao ha ciclo nem varrimento permanente).
+	void RunBurst(int a_type)
 	{
 		if (!g_thePlayer || !g_thePlayer->parentCell)
 			return;
 
-		// nunca em combate nem com a janela de loot aberta
+		// nunca em combate nem com a janela de loot a responder
 		if (g_thePlayer->IsInCombat())
 		{
-			if (Settings::bHLDebug && LogDue(3000))
+			if (Settings::bHLDebug)
 				_MESSAGE("AutoLoot: em pausa (em combate)");
 			return;
 		}
 
 		LootMenu *lootMenu = LootMenu::GetSingleton();
-		if (lootMenu && lootMenu->IsVisible())
+		if (lootMenu && lootMenu->IsInteractive())
 		{
-			if (Settings::bHLDebug && LogDue(3000))
-				_MESSAGE("AutoLoot: em pausa (janela de loot visivel)");
+			if (Settings::bHLDebug)
+				_MESSAGE("AutoLoot: em pausa (janela de loot a responder)");
 			return;
 		}
 
@@ -639,12 +633,12 @@ namespace
 		const float pz = g_thePlayer->pos.z;
 
 		std::vector<Hit> hits;
-		hits.reserve(128);
+		hits.reserve(64);
 
 		TESObjectCELL *playerCell = g_thePlayer->parentCell;
 		if (playerCell->IsInterior() || !g_TES || !g_TES->gridCellArray)
 		{
-			VisitCell(playerCell, px, py, pz, hits);
+			VisitCell(playerCell, px, py, pz, a_type, hits);
 		}
 		else
 		{
@@ -652,45 +646,35 @@ namespace
 			for (UInt32 y = 0; y < grid->size; ++y)
 			{
 				for (UInt32 x = 0; x < grid->size; ++x)
-					VisitCell(grid->Get(x, y), px, py, pz, hits);
+					VisitCell(grid->Get(x, y), px, py, pz, a_type, hits);
 			}
 		}
 
 		std::sort(hits.begin(), hits.end(), HitCloser);
 
-		const float glowR2 = (float)Settings::iALGlowRadius * (float)Settings::iALGlowRadius;
-		const float pickR2 = (float)Settings::iALPickupRadius * (float)Settings::iALPickupRadius;
 		const DWORD now = GetTickCount();
 
-		int glowed = 0;
-		int picked = 0;
+		// o que apanhamos agora nao dispara outra rajada
+		g_ignoreUntil = now + 2000;
 
-		for (size_t i = 0; i < hits.size(); ++i)
+		int picked = 0;
+		for (size_t i = 0; i < hits.size() && picked < Settings::iALMaxPerTick; ++i)
 		{
 			const Hit &hit = hits[i];
 
-			if (hit.glow && hit.color >= 0 && hit.dist2 <= glowR2 && glowed < 48)
+			std::map<UInt32, DWORD>::iterator it = g_attempts.find(hit.ref->formID);
+			if (it != g_attempts.end() && now - it->second < 15000)
+				continue;		// tentou ha pouco: nao repetir
+
+			g_attempts[hit.ref->formID] = now;
+			const bool result = ActivateRef(hit.ref);
+			++picked;
+
+			if (Settings::bHLDebug)
 			{
-				Highlight::Glow(hit.ref, hit.color, 2.0f);
-				++glowed;
-			}
-
-			if (hit.pick && hit.dist2 <= pickR2 && picked < Settings::iALMaxPerTick)
-			{
-				std::map<UInt32, DWORD>::iterator it = g_attempts.find(hit.ref->formID);
-				if (it != g_attempts.end() && now - it->second < 15000)
-					continue;		// tentou ha pouco: nao repetir
-
-				g_attempts[hit.ref->formID] = now;
-				const bool result = ActivateRef(hit.ref);
-				++picked;
-
-				if (Settings::bHLDebug)
-				{
-					const char *pickName = hit.ref->GetReferenceName();
-					_MESSAGE("AutoLoot: apanhar %08X '%s' a %.0f unidades: %s", hit.ref->formID, pickName ? pickName : "",
-						sqrtf(hit.dist2), result ? "ativado" : "o jogo recusou a ativacao");
-				}
+				const char *pickName = hit.ref->GetReferenceName();
+				_MESSAGE("AutoLoot: apanhar %08X '%s' a %.0f unidades: %s", hit.ref->formID, pickName ? pickName : "",
+					sqrtf(hit.dist2), result ? "ativado" : "o jogo recusou a ativacao");
 			}
 		}
 
@@ -707,12 +691,12 @@ namespace
 		}
 
 		g_stat.hits = (int)hits.size();
-		if (Settings::bHLDebug && (glowed || picked || LogDue(3000)))
+		if (Settings::bHLDebug)
 		{
 			_MESSAGE("AutoLoot: %d referencias; ignoradas: %d atores, %d sem 3D/desativadas, %d colhidas, %d sem nome, %d que nao sao itens, %d com dono, %d proibidas, %d sem regra ligada, %d abaixo dos limiares",
 				g_stat.refs, g_stat.actors, g_stat.unusable, g_stat.harvested, g_stat.unnamed, g_stat.notTracked,
 				g_stat.owned, g_stat.forbidden, g_stat.noRule, g_stat.belowLimit);
-			_MESSAGE("AutoLoot: %d candidatos, %d com brilho, %d apanhados (raio de apanhar %d)", g_stat.hits, glowed, picked, Settings::iALPickupRadius);
+			_MESSAGE("AutoLoot: %d da mesma categoria em volta, %d apanhados (raio %d)", g_stat.hits, picked, Settings::iALPickupRadius);
 		}
 	}
 
@@ -728,7 +712,6 @@ namespace
 		for (int i = 0; i < AutoLoot::kTypeCount; ++i)
 		{
 			g_rules[i].pick = false;
-			g_rules[i].glow = false;
 			g_rules[i].glowColor = 2;
 			g_hasGlowColor[i] = false;
 			g_legacyColor[i] = -1;
@@ -836,16 +819,17 @@ void AutoLoot::Load()
 			g_rules[i].glowColor = ((g_legacyColor[i] > 4) ? 4 : g_legacyColor[i]) + 2;
 	}
 
-	int picking = 0, glowing = 0;
+	int picking = 0;
 	for (int i = 0; i < kTypeCount; ++i)
 	{
 		if (g_rules[i].pick) ++picking;
-		if (g_rules[i].glow) ++glowing;
 	}
+	RegisterPickupSink();
+
 	if (picking == 0)
 		_MESSAGE("  AVISO: nenhum tipo tem 'Pick=1': o apanhar automatico nao apanha nada ate ligar um tipo (MCM, pagina Auto-loot)");
-	_MESSAGE("  %d tipos com apanhar ligado, %d com brilho; listas: %u nomes permitidos, %u proibidos, %u formas permitidas, %u proibidas",
-		picking, glowing, (unsigned)g_allowNames.size(), (unsigned)g_forbidNames.size(),
+	_MESSAGE("  %d tipos com apanhar ligado; listas: %u nomes permitidos, %u proibidos, %u formas permitidas, %u proibidas",
+		picking, (unsigned)g_allowNames.size(), (unsigned)g_forbidNames.size(),
 		(unsigned)g_allowForms.size(), (unsigned)g_forbidForms.size());
 }
 
@@ -880,50 +864,102 @@ namespace
 }
 
 
+namespace
+{
+	// categoria de um item pelo formulario base (os mesmos 30 tipos das regras); -1 = nao e um item que apanhamos
+	int ClassifyItemForm(TESForm *a_form)
+	{
+		if (!a_form)
+			return -1;
+
+		const FormType ft = a_form->formType;
+		if (ft == FormType::Weapon || ft == FormType::Armor || ft == FormType::Ammo || ft == FormType::Book ||
+			ft == FormType::Ingredient || ft == FormType::Key || ft == FormType::Misc || ft == FormType::Potion ||
+			ft == FormType::ScrollItem || ft == FormType::SoulGem)
+		{
+			return MapItemType(ItemTypeOfForm(a_form), a_form);
+		}
+
+		return -1;
+	}
+
+	// o jogador apanhou um item do chao
+	void OnPlayerPickup(UInt32 a_itemFormId)
+	{
+		if (!Settings::bAutoLoot)
+			return;
+
+		const DWORD now = GetTickCount();
+		if ((int)(now - g_ignoreUntil) < 0)
+			return;		// foi uma apanha nossa
+
+		const bool armed = Settings::bALAlways || ToggleOn(now) || g_holdReady[0] || g_holdReady[1];
+		if (!armed)
+			return;
+
+		const int type = ClassifyItemForm(LookupFormByID(a_itemFormId));
+		if (type < 0 || !g_rules[type].pick)
+			return;
+
+		// a rajada corre mais tarde (no proximo lote de input): nunca dentro do evento de troca de inventario
+		g_pendingType = type;
+		g_pendingAt = now + 40;
+
+		if (Settings::bHLDebug)
+			_MESSAGE("AutoLoot: apanhaste o item %08X (categoria %d): vou apanhar o resto dessa categoria em volta", a_itemFormId, type);
+	}
+
+	class PickupSink : public BSTEventSink<TESContainerChangedEvent>
+	{
+	public:
+		virtual EventResult ReceiveEvent(TESContainerChangedEvent *evn, BSTEventSource<TESContainerChangedEvent> *) override
+		{
+			// do chao (contentor 0) para o jogador (0x14)
+			if (evn && evn->from == 0 && evn->to == 0x14 && evn->count > 0)
+				OnPlayerPickup(evn->item);
+
+			return kEvent_Continue;
+		}
+	};
+
+	PickupSink g_pickupSink;
+	bool g_pickupSinkRegistered = false;
+
+	void RegisterPickupSink()
+	{
+		if (g_pickupSinkRegistered)
+			return;
+
+		g_containerChangedEventSource.AddEventSink(&g_pickupSink);
+		g_pickupSinkRegistered = true;
+		_MESSAGE("AutoLoot: a escuta os apanhados do jogador (apanhar por raio)");
+	}
+}
+
+
+// Chamado a cada lote de input. So trabalha se o jogador apanhou algo: nao ha ciclo de deteccao.
 void AutoLoot::Tick()
 {
-	if (!Settings::bAutoLoot)
-	{
-		if (Settings::bHLDebug && LogDue(10000))
-			_MESSAGE("AutoLoot: desligado (bAutoLoot=0 / opcao Apanhar automatico desligada no MCM)");
+	if (g_pendingAt == 0)
 		return;
-	}
 
 	const DWORD now = GetTickCount();
-	const bool toggled = ToggleOn(now);
-	const bool active = Settings::bALAlways || toggled || g_holdReady[0] || g_holdReady[1];
-	if (!active)
-	{
-		if (Settings::bHLDebug && LogDue(10000))
-			_MESSAGE("AutoLoot: ligado mas parado: ative 'Sempre ligado' (bALAlways=1), ou use a tecla de ligar/desligar (iALToggleKey) ou a de manter premida (iALHoldKey)");
-		return;
-	}
-
-	// com a tecla premida trabalha mais depressa (o jogador esta a participar); ligado de forma continua, de meio em meio segundo
-	const DWORD interval = (Settings::bALAlways || toggled) ? 500 : 200;
-	static DWORD s_last = 0;
-	if (now - s_last < interval)
+	if ((int)(now - g_pendingAt) < 0)
 		return;
 
-	s_last = now;
+	const int type = g_pendingType;
+	g_pendingAt = 0;
+	g_pendingType = -1;
+
+	if (!Settings::bAutoLoot || type < 0)
+		return;
 
 	const double t0 = NowMs();
-	Run();
+	RunBurst(type);
 	const double dt = NowMs() - t0;
 
-	g_timeSum += dt;
-	++g_timeRuns;
-	if (dt > g_timeMax)
-		g_timeMax = dt;
-
-	if (Settings::bHLDebug && now - g_timeLogAt > 3000)
-	{
-		g_timeLogAt = now;
-		_MESSAGE("AutoLoot: tempo por passagem: media %.3f ms, maximo %.3f ms, em %d passagens", g_timeSum / g_timeRuns, g_timeMax, g_timeRuns);
-		g_timeSum = 0.0;
-		g_timeMax = 0.0;
-		g_timeRuns = 0;
-	}
+	if (Settings::bHLDebug)
+		_MESSAGE("AutoLoot: rajada em %.3f ms", dt);
 }
 
 
@@ -1065,7 +1101,6 @@ bool AutoLoot::GetRule(const char *a_section, const char *a_key, int &a_out)
 
 	const Rule &r = g_rules[category];
 	if (key == "pick")						a_out = r.pick ? 1 : 0;
-	else if (key == "glow")					a_out = r.glow ? 1 : 0;
 	else if (key == "minvalue")				a_out = r.minValue;
 	else if (key == "minvalueperweight")	a_out = r.minVpw;
 	else if (key == "minarmor")				a_out = r.minArmor;

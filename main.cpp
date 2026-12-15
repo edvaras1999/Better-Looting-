@@ -9,6 +9,7 @@
 #include "Papyrus.h"
 #include "Highlight.h"
 #include "AutoLoot.h"
+#include "BTPS.h"
 
 //========================================================
 // skse plugin
@@ -58,6 +59,7 @@ public:
 
 		Highlight::Init();
 		AutoLoot::Load();
+		BTPS::Init();
 
 		if (LootMenu::Install())
 		{

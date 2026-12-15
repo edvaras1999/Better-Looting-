@@ -3,6 +3,7 @@
 #include "Highlight.h"
 #include "Equip.h"
 #include "Hooks.h"
+#include "BTPS.h"
 #include <string>
 #include <SKSE/PluginAPI.h>
 #include <SKSE/DebugLog.h>
@@ -380,6 +381,13 @@ bool LootMenu::CanProcess(InputEvent *evn)
 	if (evn->eventType != InputEvent::kEventType_Button)
 		return false;
 
+	// modo passivo: so a roda do rato (se seleciona o menu); o resto e do jogo
+	if (!IsInteractive())
+	{
+		return WheelEngages() && evn->deviceType == BSInputDevice::kType_Mouse &&
+			(static_cast<ButtonEvent *>(evn)->keyMask == KeyCode::Mouse_WheelDown || static_cast<ButtonEvent *>(evn)->keyMask == KeyCode::Mouse_WheelUp);
+	}
+
 	ButtonEvent *button = static_cast<ButtonEvent *>(evn);
 	if (evn->deviceType == BSInputDevice::kType_Gamepad)
 	{
@@ -403,6 +411,14 @@ bool LootMenu::ProcessButton(ButtonEvent *evn)
 {
 	if (!evn->IsDown())
 		return true;
+
+	// primeiro movimento da roda no modo passivo: seleciona o menu (sem mover a lista)
+	if (!IsInteractive())
+	{
+		if (WheelEngages())
+			Engage();
+		return true;
+	}
 
 	if (evn->deviceType == BSInputDevice::kType_Gamepad)
 	{
@@ -533,10 +549,19 @@ EventResult LootMenu::ReceiveEvent(SKSECrosshairRefEvent *evn, BSTEventSource<SK
 	{
 		Open(evn->crosshairRef);
 	}
-	else
+	else if (IsOpen())
 	{
-		if (IsOpen())
+		// a mira saiu para o vazio (um movimento pequeno do rato): a janela fica enquanto o jogador estiver perto do alvo.
+		// Se a mira passou para outra coisa (porta, NPC, outro objeto que nao abre) fecha, para o E voltar ao normal.
+		if (Settings::bKeepOpenNear && !evn->crosshairRef && IsNearTarget())
+		{
+			if (Settings::bHLDebug)
+				_MESSAGE("Mira: sem alvo, mas o jogador esta perto; a janela fica");
+		}
+		else
+		{
 			Close();
+		}
 	}
 
 	return kEvent_Continue;
@@ -659,6 +684,15 @@ bool LootMenu::Open(TESObjectREFR *a_ref)
 {
 	BSSpinLockGuard guard(ms_lock);
 
+	// o mesmo alvo outra vez (a mira saiu e voltou): so volta a mostrar, sem perder a posicao nem a selecao do menu
+	if (IsOpen() && m_targetRef == a_ref)
+	{
+		view->SetVisible(true);
+		return true;
+	}
+
+	m_engaged = false;
+
 	if (IsOpen())	// is another container already opened ?
 	{
 		if (m_containerRef->IsNot(FormType::Character))
@@ -692,6 +726,66 @@ bool LootMenu::Open(TESObjectREFR *a_ref)
 
 	return true;
 }
+
+bool LootMenu::IsInteractive() const
+{
+	return IsVisible() && (Settings::iLootMode != 1 || m_engaged);
+}
+
+
+bool LootMenu::WheelEngages() const
+{
+	return IsVisible() && Settings::iLootMode == 1 && !m_engaged && Settings::bEngageByScroll && !BTPS::OwnsWheel();
+}
+
+
+void LootMenu::Engage()
+{
+	{
+		BSSpinLockGuard guard(ms_lock);
+
+		if (!IsVisible() || m_engaged)
+			return;
+
+		m_engaged = true;
+	}
+
+	InvokeScaleform_ButtonBar();
+}
+
+
+bool LootMenu::IsNearTarget() const
+{
+	if (!m_targetRef || !g_thePlayer)
+		return false;
+
+	const float dx = m_targetRef->pos.x - g_thePlayer->pos.x;
+	const float dy = m_targetRef->pos.y - g_thePlayer->pos.y;
+	const float dz = m_targetRef->pos.z - g_thePlayer->pos.z;
+	const float limit = (float)Settings::iKeepOpenDistance;
+	return (dx * dx + dy * dy + dz * dz) <= limit * limit;
+}
+
+
+// Aberta, com a mira fora de qualquer alvo e o jogador longe do alvo: fecha (chamado 10 vezes por segundo).
+void LootMenu::CheckProximity()
+{
+	if (!Settings::bKeepOpenNear || !IsOpen())
+		return;
+
+	BSSpinLockGuard guard(ms_lock);
+
+	if (!m_targetRef)
+		return;
+
+	CrosshairRefHandleHolder *holder = CrosshairRefHandleHolder::GetSingleton();
+	if (holder && holder->CrosshairRefHandle() != g_invalidRefHandle)
+		return;		// ha um alvo na mira: os eventos da mira decidem
+
+	if (!IsNearTarget())
+		Close();
+}
+
 
 // A janela pode ficar aberta mas escondida (por exemplo depois de um menu do jogo) sem que a mira mude, e como o
 // jogo so avisa quando o alvo muda, so voltava ao afastar-se. Aqui volta a mostra-la, so se a mira continua no
@@ -736,6 +830,8 @@ void LootMenu::Close()
 		return;
 
 	BSSpinLockGuard guard(ms_lock);
+
+	m_engaged = false;
 
 	if (m_containerRef->IsNot(FormType::Character))
 		PlayAnimationClose();
@@ -1558,61 +1654,68 @@ void LootMenu::UI_Open(GFxMovieView *a_view)
 	a_view->SetVariable("_root.lootMenu.itemList.dataProvider", items);
 	a_view->Invoke("_root.lootMenu.itemList.invalidateData", nullptr, nullptr, 0);
 
-	// barra de botoes: o indice e o numero do icone (teclado: codigo da tecla; rato: 256 + botao; comando: 266 a 281)
+	// barra de botoes (muda quando o menu e selecionado no modo passivo)
+	UI_ButtonBar(a_view);
+
+	a_view->Invoke("_root.lootMenu.refresh", nullptr, nullptr, 0);
+
+	GFxValue index = (double)m_selectedIndex;
+	a_view->SetVariable("_root.lootMenu.itemList.selectedIndex", index);
+
+	GFxValue shown(true);
+	a_view->SetVariable("_root.lootMenu._visible", shown);
+}
+
+
+void LootMenu::InvokeScaleform_ButtonBar()
+{
+	QueueUITask(&LootMenu::UI_ButtonBar);
+}
+
+
+void LootMenu::UI_ButtonBar(GFxMovieView *a_view)
+{
+	BSSpinLockGuard guard(ms_lock);
+
+	if (!m_containerRef)
+		return;
+
+	// modo passivo, menu ainda nao selecionado: so a dica de como o selecionar
+	if (Settings::iLootMode == 1 && !m_engaged)
 	{
-		static char *sSteal = g_gameSettingCollection->Get("sSteal")->data.s;
-		static char *sTake = g_gameSettingCollection->Get("sTake")->data.s;
-		static char *sSearch = g_gameSettingCollection->Get("sSearch")->data.s;
-		Setting *takeAllSetting = g_gameSettingCollection->Get("sTakeAll");
-		const char *sTakeAll = (takeAllSetting && takeAllSetting->data.s) ? takeAllSetting->data.s : "Take All";
-		const char *sUse = (Settings::iLanguage == 1) ? "Usar" : "Use";
-
-		const bool isStolen = m_containerRef->IsOffLimits();
 		const bool pad = Hooks::IsUsingGamepad();
-
-		// pegar (ou roubar), pegar tudo, usar/equipar, procurar
-		struct ButtonInfo
-		{
-			const char	*label;
-			int			key, mod;
-			int			padKey, padMod;
-		};
-		const ButtonInfo infos[4] = {
-			{ isStolen ? sSteal : sTake, Settings::iKeyTake, Settings::iModTake, Settings::iPadTake, Settings::iPadModTake },
-			{ sTakeAll, Settings::iKeyTakeAll, Settings::iModTakeAll, Settings::iPadTakeAll, Settings::iPadModTakeAll },
-			{ sUse, Settings::iKeyUse, Settings::iModUse, Settings::iPadUse, Settings::iPadModUse },
-			{ sSearch, Settings::iKeySearch, Settings::iModSearch, Settings::iPadSearch, Settings::iPadModSearch }
-		};
+		const bool pt = (Settings::iLanguage == 1);
 
 		GFxValue buttons;
 		a_view->CreateArray(&buttons);
 
-		for (int i = 0; i < 4; ++i)
 		{
-			const ButtonInfo &info = infos[i];
-
-			int art = -1;
-			std::string text;
-			if (pad)
+			const int art = pad ? GamepadArtIndex(Settings::iPadEngageKey) : Settings::iEngageKey;
+			if (art >= 0)
 			{
-				art = GamepadArtIndex(info.padKey);
-				text = PadModifierPrefix(info.padMod);
+				std::string text = pad ? PadModifierPrefix(Settings::iPadEngageMod) : KeyModifierPrefix(Settings::iEngageMod);
+				text += pt ? "Selecionar o menu" : "Select the menu";
+
+				GFxValue label;
+				SetGFxString(a_view, label, text.c_str());
+				GFxValue index = (double)art;
+				GFxValue stolenFlag(false);
+
+				GFxValue button;
+				a_view->CreateObject(&button);
+				button.SetMember("label", label);
+				button.SetMember("index", index);
+				button.SetMember("stolen", stolenFlag);
+				buttons.PushBack(button);
 			}
-			else
-			{
-				art = info.key;
-				text = KeyModifierPrefix(info.mod);
-			}
+		}
 
-			if (art < 0)
-				continue;		// sem botao atribuido neste dispositivo
-
-			text += info.label;
-
+		if (!pad && Settings::bEngageByScroll && !BTPS::OwnsWheel())
+		{
 			GFxValue label;
-			SetGFxString(a_view, label, text.c_str());
-			GFxValue index = (double)art;
-			GFxValue stolenFlag = (i == 0) ? isStolen : false;
+			SetGFxString(a_view, label, pt ? "Roda do rato" : "Mouse wheel");
+			GFxValue index = (double)(256 + KeyCode::Mouse_WheelUp);
+			GFxValue stolenFlag(false);
 
 			GFxValue button;
 			a_view->CreateObject(&button);
@@ -1624,15 +1727,73 @@ void LootMenu::UI_Open(GFxMovieView *a_view)
 
 		a_view->SetVariable("_root.lootMenu.buttonBar.dataProvider", buttons);
 		a_view->Invoke("_root.lootMenu.buttonBar.invalidateData", nullptr, nullptr, 0);
+		return;
 	}
 
-	a_view->Invoke("_root.lootMenu.refresh", nullptr, nullptr, 0);
+		static char *sSteal = g_gameSettingCollection->Get("sSteal")->data.s;
+	static char *sTake = g_gameSettingCollection->Get("sTake")->data.s;
+	static char *sSearch = g_gameSettingCollection->Get("sSearch")->data.s;
+	Setting *takeAllSetting = g_gameSettingCollection->Get("sTakeAll");
+	const char *sTakeAll = (takeAllSetting && takeAllSetting->data.s) ? takeAllSetting->data.s : "Take All";
+	const char *sUse = (Settings::iLanguage == 1) ? "Usar" : "Use";
 
-	GFxValue index = (double)m_selectedIndex;
-	a_view->SetVariable("_root.lootMenu.itemList.selectedIndex", index);
+	const bool isStolen = m_containerRef->IsOffLimits();
+	const bool pad = Hooks::IsUsingGamepad();
 
-	GFxValue shown(true);
-	a_view->SetVariable("_root.lootMenu._visible", shown);
+	// pegar (ou roubar), pegar tudo, usar/equipar, procurar
+	struct ButtonInfo
+	{
+		const char	*label;
+		int			key, mod;
+		int			padKey, padMod;
+	};
+	const ButtonInfo infos[4] = {
+		{ isStolen ? sSteal : sTake, Settings::iKeyTake, Settings::iModTake, Settings::iPadTake, Settings::iPadModTake },
+		{ sTakeAll, Settings::iKeyTakeAll, Settings::iModTakeAll, Settings::iPadTakeAll, Settings::iPadModTakeAll },
+		{ sUse, Settings::iKeyUse, Settings::iModUse, Settings::iPadUse, Settings::iPadModUse },
+		{ sSearch, Settings::iKeySearch, Settings::iModSearch, Settings::iPadSearch, Settings::iPadModSearch }
+	};
+
+	GFxValue buttons;
+	a_view->CreateArray(&buttons);
+
+	for (int i = 0; i < 4; ++i)
+	{
+		const ButtonInfo &info = infos[i];
+
+		int art = -1;
+		std::string text;
+		if (pad)
+		{
+			art = GamepadArtIndex(info.padKey);
+			text = PadModifierPrefix(info.padMod);
+		}
+		else
+		{
+			art = info.key;
+			text = KeyModifierPrefix(info.mod);
+		}
+
+		if (art < 0)
+			continue;		// sem botao atribuido neste dispositivo
+
+		text += info.label;
+
+		GFxValue label;
+		SetGFxString(a_view, label, text.c_str());
+		GFxValue index = (double)art;
+		GFxValue stolenFlag = (i == 0) ? isStolen : false;
+
+		GFxValue button;
+		a_view->CreateObject(&button);
+		button.SetMember("label", label);
+		button.SetMember("index", index);
+		button.SetMember("stolen", stolenFlag);
+		buttons.PushBack(button);
+	}
+
+	a_view->SetVariable("_root.lootMenu.buttonBar.dataProvider", buttons);
+	a_view->Invoke("_root.lootMenu.buttonBar.invalidateData", nullptr, nullptr, 0);
 }
 
 

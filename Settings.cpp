@@ -93,11 +93,10 @@ bool	Settings::bHLCFConsumables = false;
 int		Settings::iHLCMinValue = 250;
 bool	Settings::bHLCorpseAlways = false;
 
-bool	Settings::bAutoLoot = false;
-bool	Settings::bALAlways = false;
-int		Settings::iALPickupRadius = 200;
-int		Settings::iALGlowRadius = 1500;
-int		Settings::iALMaxPerTick = 10;
+bool	Settings::bAutoLoot = true;
+bool	Settings::bALAlways = true;
+int		Settings::iALPickupRadius = 300;
+int		Settings::iALMaxPerTick = 20;
 int		Settings::iALTimedMinutes = 0;
 bool	Settings::bHLModule = true;
 int		Settings::iALHoldMs = 500;
@@ -106,6 +105,14 @@ int		Settings::iALHoldKey = 18;				// E (manter)
 int		Settings::iALPadToggle = 0;
 int		Settings::iALPadHold = 0x1000;			// A (manter)
 
+int		Settings::iLootMode = 0;
+bool	Settings::bKeepOpenNear = true;
+int		Settings::iKeepOpenDistance = 250;
+bool	Settings::bEngageByScroll = true;
+int		Settings::iEngageKey = 18;				// E
+int		Settings::iEngageMod = 3;				// Alt
+int		Settings::iPadEngageKey = 0x1000;		// A
+int		Settings::iPadEngageMod = 0x100;		// LB
 int		Settings::iControlsView = 0;
 int		Settings::iHLCorpseGlow = 4;
 int		Settings::iVisual = 0;			// Redesigned
@@ -209,11 +216,10 @@ namespace
 		{ "bHLCFConsumables",		&Settings::bHLCFConsumables,		true,	0, 0, 1 },
 		{ "bHLCorpseAlways",		&Settings::bHLCorpseAlways,		true,	0, 0, 1 },
 		{ "iHLCMinValue",		&Settings::iHLCMinValue,		false,	250, 0, 100000 },
-		{ "bAutoLoot",				&Settings::bAutoLoot,				true,	0, 0, 1 },
-		{ "bALAlways",				&Settings::bALAlways,				true,	0, 0, 1 },
-		{ "iALPickupRadius",		&Settings::iALPickupRadius,			false,	200, 50, 1000 },
-		{ "iALGlowRadius",			&Settings::iALGlowRadius,			false,	1500, 300, 5000 },
-		{ "iALMaxPerTick",			&Settings::iALMaxPerTick,			false,	10, 1, 50 },
+		{ "bAutoLoot",				&Settings::bAutoLoot,				true,	1, 0, 1 },
+		{ "bALAlways",				&Settings::bALAlways,				true,	1, 0, 1 },
+		{ "iALPickupRadius",		&Settings::iALPickupRadius,			false,	300, 50, 1000 },
+		{ "iALMaxPerTick",			&Settings::iALMaxPerTick,			false,	20, 1, 50 },
 		{ "iALTimedMinutes",		&Settings::iALTimedMinutes,		false,	0, 0, 30 },
 		{ "bHLModule",				&Settings::bHLModule,				true,	1, 0, 1 },
 		{ "iALHoldMs",				&Settings::iALHoldMs,				false,	500, 0, 2000 },
@@ -221,6 +227,14 @@ namespace
 		{ "iALHoldKey",				&Settings::iALHoldKey,				false,	18, 0, 511 },
 		{ "iALPadToggle",			&Settings::iALPadToggle,			false,	0, 0, 65535 },
 		{ "iALPadHold",				&Settings::iALPadHold,				false,	4096, 0, 65535 },
+		{ "iLootMode",				&Settings::iLootMode,				false,	0, 0, 1 },
+		{ "bKeepOpenNear",			&Settings::bKeepOpenNear,			true,	1, 0, 1 },
+		{ "iKeepOpenDistance",		&Settings::iKeepOpenDistance,		false,	250, 50, 1000 },
+		{ "bEngageByScroll",		&Settings::bEngageByScroll,			true,	1, 0, 1 },
+		{ "iEngageKey",				&Settings::iEngageKey,				false,	18, 1, 511 },
+		{ "iEngageMod",				&Settings::iEngageMod,				false,	3, 0, 3 },
+		{ "iPadEngageKey",			&Settings::iPadEngageKey,			false,	4096, 0, 65535 },
+		{ "iPadEngageMod",			&Settings::iPadEngageMod,			false,	256, 0, 65535 },
 		{ "iControlsView",			&Settings::iControlsView,			false,	0, 0, 2 },
 		{ "iHLCorpseGlow",			&Settings::iHLCorpseGlow,			false,	4, 0, 6 },
 		{ "iVisual",				&Settings::iVisual,					false,	0,		0,		1 },

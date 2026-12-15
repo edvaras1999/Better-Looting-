@@ -3,6 +3,19 @@
 Better Looting is an improved version of QuickLoot IE LE (see [NOTICE.md](NOTICE.md)). This file lists what
 it adds or changes, newest first.
 
+## 0.17
+
+- **Passive loot window mode** (`iLootMode=1`, MCM > General): the window is shown but the keys keep their game functions
+  (Hunterborn, Hunting in Skyrim, mods that use corpses) until you select the menu with a key chord (Alt + E by default, LB + A
+  on the gamepad) or the mouse wheel. The button bar appears when the menu is selected; before that a hint is shown.
+- **The window stays open near the target**: a small mouse movement no longer closes it. It closes when you walk away
+  (`iKeepOpenDistance`) or look at something else you can interact with. The same target keeps its selection.
+- **Auto-loot redesigned as "pick up by radius"**: when you pick up an item, it picks up the rest of its category nearby
+  (nearest first). No scanning, no loop, and no glow of its own (colors stay in the Highlight page). It is now on by default
+  ("Always on"); the hold and toggle modes remain as ways to arm it. `iALGlowRadius` and the `Glow` rules are gone.
+- **Better Third Person Selection compatibility**: its widget hides while the loot window answers, and the mouse wheel is left
+  to it when it cycles objects with the wheel.
+
 ## 0.16.2
 
 - Loot window hidden while still aiming at the target: if the window is open but hidden, nothing pauses the game and the

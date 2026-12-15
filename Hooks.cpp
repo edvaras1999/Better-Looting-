@@ -17,6 +17,7 @@
 #include "Settings.h"
 #include "Highlight.h"
 #include "AutoLoot.h"
+#include "BTPS.h"
 
 //========================================================
 // input patches
@@ -36,7 +37,7 @@ public:
 		bool result = (this->*fnCanProcessOld)(evn);
 		LootMenu *lootMenu = LootMenu::GetSingleton();
 
-		if (result && lootMenu && lootMenu->IsVisible())
+		if (result && lootMenu && (lootMenu->IsInteractive() || lootMenu->WheelEngages()))
 		{
 			result = (evn->GetControlID() == InputStringHolder::GetSingleton()->togglePOV);
 		}
@@ -69,7 +70,7 @@ public:
 		bool result = (this->*fnCanProcess)(evn);
 		LootMenu *lootMenu = LootMenu::GetSingleton();
 
-		if (result && lootMenu && lootMenu->IsVisible())
+		if (result && lootMenu && lootMenu->IsInteractive())
 		{
 			if (evn->deviceType == BSInputDevice::kType_Gamepad && evn->eventType == InputEvent::kEventType_Button)
 			{
@@ -103,7 +104,7 @@ public:
 	bool CanProcess_Hook(InputEvent* evn)
 	{
 		LootMenu *lootMenu = LootMenu::GetSingleton();
-		return (lootMenu && lootMenu->IsVisible()) ? false : (this->*fnCanProcessOld)(evn);
+		return (lootMenu && lootMenu->IsInteractive()) ? false : (this->*fnCanProcessOld)(evn);
 	}
 
 	static void InitHook()
@@ -136,7 +137,7 @@ public:
 			{
 				bProcessLongTap = false;
 
-				if (lootMenu && !lootMenu->IsVisible())
+				if (lootMenu && !lootMenu->IsInteractive())
 				{
 					bool disabled = !lootMenu->IsDisabled();
 					lootMenu->SetDisabled(disabled);
@@ -153,7 +154,7 @@ public:
 
 		bProcessLongTap = true;
 
-		if (lootMenu && lootMenu->IsVisible())
+		if (lootMenu && lootMenu->IsInteractive())
 		{
 			g_thePlayer->StartActivation();
 		}
@@ -191,7 +192,7 @@ public:
 	{
 		LootMenu *lootMenu = LootMenu::GetSingleton();
 
-		if (lootMenu && lootMenu->IsVisible())
+		if (lootMenu && lootMenu->IsInteractive())
 		{
 			lootMenu->TakeItem();
 		}
@@ -259,7 +260,11 @@ public:
 				s_lastHeal = healNow;
 				LootMenu *healMenu = LootMenu::GetSingleton();
 				if (healMenu)
+				{
 					healMenu->HealVisibility();
+					healMenu->CheckProximity();
+					BTPS::SetWidgetHidden(healMenu->IsInteractive());	// o widget do BTPS so se esconde com a nossa janela a responder
+				}
 			}
 		}
 
@@ -387,11 +392,12 @@ public:
 		static bool s_searchDone = false;			// Procurar ja disparou neste premir
 
 		LootMenu *lootMenu = LootMenu::GetSingleton();
-		const bool visible = (lootMenu && lootMenu->IsVisible());
+		const bool windowShown = (lootMenu && lootMenu->IsVisible());			// a janela esta no ecra
+		const bool visible = (lootMenu && lootMenu->IsInteractive());			// e responde aos controlos (no modo passivo, so depois de selecionada)
 
 		// os modificadores do comando so contam com a janela aberta; fora dela esquece-se o que ficou "preso"
 		// (se o botao continua premido, os eventos de repeticao voltam a marca-lo na mesma passagem)
-		if (!visible)
+		if (!windowShown)
 		{
 			s_padLB = false;
 			s_padRB = false;
@@ -502,6 +508,27 @@ public:
 							consumedFlag = false;
 							if (id == s_searchId)
 								s_searchId = -1;
+						}
+					}
+					else if (windowShown && !visible && btn->IsDown() && Settings::iLootMode == 1)
+					{
+						// modo passivo: o E (e o resto) fazem o que o jogo faz; so esta combinacao seleciona o menu
+						bool engage = false;
+						if (isPad)
+						{
+							engage = Settings::iPadEngageKey != 0 && code == (UInt32)Settings::iPadEngageKey &&
+								ActivePadModifier(s_padLB, s_padRB, s_padLT, s_padRT) == Settings::iPadEngageMod;
+						}
+						else
+						{
+							engage = code == (UInt32)Settings::iEngageKey && ActiveModifier(s_down) == Settings::iEngageMod;
+						}
+
+						if (engage)
+						{
+							consume = true;
+							consumedFlag = true;
+							lootMenu->Engage();
 						}
 					}
 					else if (visible && btn->IsDown())

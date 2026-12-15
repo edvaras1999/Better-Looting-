@@ -35,6 +35,8 @@ T = [
     ('bHLCFBooks', 'Interesting: books', 'Interessante: livros'),
     ('bHLCFConsumables', 'Interesting: potions, food, ingredients and scrolls', 'Interessante: pocoes, comida, ingredientes e pergaminhos'),
     ('bHLModule', 'Highlight module (turn off to disable every glow)', 'Modulo de realce (desligue para desativar todos os brilhos)'),
+    ('bKeepOpenNear', 'Keep the window open while I am near the target', 'Manter a janela aberta enquanto estou perto do alvo'),
+    ('bEngageByScroll', 'Passive mode: the mouse wheel selects the menu', 'Modo passivo: a roda do rato seleciona o menu'),
 ]
 # sliders (definicoes i...): chave, EN, PT, min, max, passo, formato
 S = [
@@ -55,11 +57,11 @@ S = [
     ('iHLCorpseMaxDist', 'Corpse highlight distance', 'Distancia do realce de cadaveres', 500, 5000, 100, '{0}'),
     ('iHLFillPercent', 'Glow strength', 'Intensidade do brilho', 5, 100, 5, '{0}%'),
     ('iHLCMinValue', 'Interesting: minimum item value (0 = off)', 'Interessante: valor minimo do item (0 = desligado)', 0, 5000, 50, '{0}'),
-    ('iALPickupRadius', 'Auto-loot pick-up radius', 'Raio de apanhar do apanhar automatico', 50, 1000, 10, '{0}'),
-    ('iALGlowRadius', 'Auto-loot glow radius', 'Raio do brilho do apanhar automatico', 300, 5000, 100, '{0}'),
-    ('iALMaxPerTick', 'Maximum pick-ups per pass', 'Maximo de apanhas por passagem', 1, 50, 1, '{0}'),
+    ('iALPickupRadius', 'Auto-loot: pick-up radius', 'Apanhar automatico: raio', 50, 1000, 10, '{0}'),
+    ('iALMaxPerTick', 'Auto-loot: most items per pick-up', 'Apanhar automatico: maximo de itens por apanhar', 1, 50, 1, '{0}'),
     ('iALHoldMs', 'Auto-loot: time to hold the key (0 = one tap)', 'Apanhar automatico: tempo a manter a tecla (0 = um toque)', 0, 2000, 50, '{0} ms'),
     ('iALTimedMinutes', 'Auto-loot toggle key: stay on for (0 = until pressed again)', 'Apanhar automatico, tecla de ligar: ficar ligado durante (0 = ate carregar outra vez)', 0, 30, 1, '{0} min'),
+    ('iKeepOpenDistance', 'Keep-open distance', 'Distancia para manter a janela aberta', 50, 1000, 10, '{0}'),
 ]
 # teclado e rato: chave, modificador, EN, PT
 A = [
@@ -73,11 +75,12 @@ A = [
     ('iHLScanKey', '', 'Area scan key (hold)', 'Tecla do varrimento (manter)'),
     ('iALToggleKey', '', 'Auto-loot: toggle key', 'Apanhar automatico: tecla de ligar/desligar'),
     ('iALHoldKey', '', 'Auto-loot: hold key', 'Apanhar automatico: tecla para manter premida'),
+    ('iEngageKey', 'iEngageMod', 'Passive mode: select the menu', 'Modo passivo: selecionar o menu'),
 ]
 # comando: chave, modificador
 P = [('iPadTake', 'iPadModTake'), ('iPadTakeOne', 'iPadModTakeOne'), ('iPadUse', 'iPadModUse'),
      ('iPadTakeAll', 'iPadModTakeAll'), ('iPadSearch', 'iPadModSearch'), ('iPadEquipRight', 'iPadModEquipRight'),
-     ('iPadEquipLeft', 'iPadModEquipLeft'), ('iHLScanPad', ''), ('iALPadToggle', ''), ('iALPadHold', '')]
+     ('iPadEquipLeft', 'iPadModEquipLeft'), ('iHLScanPad', ''), ('iALPadToggle', ''), ('iALPadHold', ''), ('iPadEngageKey', 'iPadEngageMod')]
 # botoes do comando: mascara, EN, PT
 PADS = [(0, 'None', 'Nenhum'), (0x1000, 'A', 'A'), (0x2000, 'B', 'B'), (0x4000, 'X', 'X'), (0x8000, 'Y', 'Y'),
         (0x100, 'LB', 'LB'), (0x200, 'RB', 'RB'), (9, 'LT', 'LT'), (10, 'RT', 'RT'), (0x20, 'Back', 'Back'),
@@ -138,11 +141,11 @@ TEMPLATE = open(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'mcm_te
 out = TEMPLATE.replace('@@INIT_TABLES@@', init_tables())
 out = out.replace('@@T_LAST_BEHAVIOR@@', str(tix('bCloseIfEmpty')))
 for name in ['bShowValue', 'bShowItemIcons', 'bSortByCategory', 'bSortWeightlessFirst', 'bHLEnabled', 'bHLIgnoreUnnamed',
-             'bHLScanEnabled', 'bAutoLoot', 'bALAlways', 'bHLCorpses', 'bHLCorpseAlways', 'bHLCorpseFilter', 'bHLCFConsumables', 'bHLCorpseHideSearched', 'bHLModule']:
+             'bHLScanEnabled', 'bAutoLoot', 'bALAlways', 'bHLCorpses', 'bHLCorpseAlways', 'bHLCorpseFilter', 'bHLCFConsumables', 'bHLCorpseHideSearched', 'bHLModule', 'bKeepOpenNear', 'bEngageByScroll']:
     out = out.replace('@@T_%s@@' % name, str(tix(name)))
 for name in ['iScale', 'iItemLimit', 'iOffsetX', 'iOffsetY', 'iAlphaNormal', 'iAlphaEmpty', 'iSearchHoldMs', 'iHLCrosshairMs',
              'iHLScanHoldMs', 'iHLScanRadius', 'iHLScanMax', 'iHLCorpseMaxDist', 'iHLFillPercent', 'iHLCMinValue',
-             'iALPickupRadius', 'iALGlowRadius', 'iALMaxPerTick', 'iALHoldMs', 'iALTimedMinutes']:
+             'iALPickupRadius', 'iALMaxPerTick', 'iALHoldMs', 'iALTimedMinutes', 'iKeepOpenDistance']:
     out = out.replace('@@S_%s@@' % name, str(six(name)))
 out = out.replace('@@NCAT@@', str(len(C))).replace('@@NTYPES@@', '30')
 dst = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'papyrus', 'src', 'BetterLootingMCM.psc')

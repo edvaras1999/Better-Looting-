@@ -28,6 +28,7 @@ protected:
 	bool						m_bOpenAnim;
 	bool						m_bUpdateRequest;
 	bool						m_bDisabled;
+	bool						m_engaged = false;
 
 	static LootMenu *			ms_pSingleton;
 	static BSSpinLock			ms_lock;
@@ -50,6 +51,11 @@ public:
 	static bool CanOpen(TESObjectREFR *a_ref);
 	bool IsOpen() const;
 	bool IsVisible() const;
+	bool IsInteractive() const;		// visivel e a responder (no modo passivo, so depois de selecionada)
+	bool IsEngaged() const { return m_engaged; }
+	bool WheelEngages() const;		// no modo passivo a roda do rato seleciona o menu
+	void Engage();					// seleciona o menu (modo passivo)
+	void CheckProximity();			// fecha a janela quando a mira nao esta no alvo e o jogador se afastou
 	bool IsDisabled() const				{ return m_bDisabled; }
 	TESObjectREFR * GetContainerRef() const	{ return m_containerRef; }
 	void SetDisabled(bool disabled)		{ m_bDisabled = disabled; }
@@ -90,6 +96,8 @@ protected:
 	void InvokeScaleform_Open();
 	void InvokeScaleform_Close();
 	void InvokeScaleform_SetIndex();
+	void InvokeScaleform_ButtonBar();
+	bool IsNearTarget() const;
 
 public:
 	// executados na thread de UI (via QueueUITask), protocolo do LootMenuIE.swf
@@ -97,6 +105,7 @@ public:
 	void UI_Open(GFxMovieView *a_view);
 	void UI_Close(GFxMovieView *a_view);
 	void UI_SetIndex(GFxMovieView *a_view);
+	void UI_ButtonBar(GFxMovieView *a_view);
 
 protected:
 
