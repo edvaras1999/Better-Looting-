@@ -177,7 +177,7 @@ namespace
 	{
 		size_t p = s.find(';');
 		size_t h = s.find('#');
-		size_t cut = std::min(p, h);
+		size_t cut = (p < h) ? p : h;
 		return (cut == std::string::npos) ? s : s.substr(0, cut);
 	}
 
