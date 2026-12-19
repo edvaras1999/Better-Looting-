@@ -52,5 +52,13 @@
     <ClCompile Include="CEMenuLE.cpp" />
     <ClCompile Include="main.cpp" />
   </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\SKSE\SKSE.vcxproj">
+      <Project>{e2bb26ec-2013-42cd-bca5-c9c566ba0379}</Project>
+    </ProjectReference>
+    <ProjectReference Include="..\Skyrim\Skyrim.vcxproj">
+      <Project>{ad95f75e-fd79-4f2f-bc36-828d592a790a}</Project>
+    </ProjectReference>
+  </ItemGroup>
   <Import Project="$(VCTargetsPath)\Microsoft.Cpp.targets" />
 </Project>
