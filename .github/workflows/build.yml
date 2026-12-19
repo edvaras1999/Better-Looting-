@@ -4,9 +4,6 @@ name: Build BetterLooting (DLL + scripts + pacote de instalacao)
 # No fim, baixe o artefacto "BetterLooting-instalacao" (zip pronto para instalar com o MO2).
 on:
   workflow_dispatch:
-  push:
-    branches: [ main, master ]
-
 jobs:
   build:
     runs-on: windows-latest

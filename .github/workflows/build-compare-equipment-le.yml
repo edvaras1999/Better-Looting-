@@ -2,12 +2,6 @@ name: Build CompareEquipmentLE (DLL + pacote)
 
 on:
   workflow_dispatch:
-  push:
-    branches: [ main, master ]
-    paths:
-      - 'CompareEquipmentLE/**'
-      - '.github/workflows/build-compare-equipment-le.yml'
-
 jobs:
   build:
     runs-on: windows-latest

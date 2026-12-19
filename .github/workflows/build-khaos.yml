@@ -6,9 +6,6 @@ name: Build BetterLooting KHA-OS (DLL + pacote sem MCM)
 # No fim, baixe o artefacto "BetterLooting-KHAOS-instalacao" (zip pronto para instalar com o MO2).
 on:
   workflow_dispatch:
-  push:
-    branches: [ main, master ]
-
 jobs:
   build:
     runs-on: windows-latest
