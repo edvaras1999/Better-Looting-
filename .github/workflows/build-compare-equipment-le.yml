@@ -46,7 +46,7 @@ jobs:
           $ws = $env:GITHUB_WORKSPACE
           $proj = Join-Path $ws 'ql_src\dll\CompareEquipmentLE\CompareEquipmentLE.vcxproj'
           $slnDir = (Join-Path $ws 'ql_src\dll\')
-          msbuild $proj /p:Configuration=Release /p:Platform=Win32 /p:SolutionDir="$slnDir" /v:minimal
+          msbuild $proj /p:Configuration=Release /p:Platform=Win32 /p:PlatformToolset=v143 /p:WindowsTargetPlatformVersion=10.0 /p:SolutionDir="$slnDir" /v:minimal
           if ($LASTEXITCODE -ne 0) { throw "A compilacao falhou (codigo $LASTEXITCODE)." }
 
       - name: Montar pacote CompareEquipmentLE
