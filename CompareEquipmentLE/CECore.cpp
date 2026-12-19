@@ -127,11 +127,29 @@ namespace CECore
 		if (selectedForm->IsArmor())
 		{
 			TESObjectARMO *selArmor = static_cast<TESObjectARMO *>(selectedForm);
-			const UInt32 targetMask = selArmor->bipedObject.GetSlotMask();
+			static const UInt32 kParts[] = {
+				BGSBipedObjectForm::kPart_Body,
+				BGSBipedObjectForm::kPart_Head,
+				BGSBipedObjectForm::kPart_Hair,
+				BGSBipedObjectForm::kPart_Hands,
+				BGSBipedObjectForm::kPart_Forearms,
+				BGSBipedObjectForm::kPart_Feet,
+				BGSBipedObjectForm::kPart_Calves,
+				BGSBipedObjectForm::kPart_Shield,
+				BGSBipedObjectForm::kPart_Amulet,
+				BGSBipedObjectForm::kPart_Ring,
+				BGSBipedObjectForm::kPart_Circlet,
+				BGSBipedObjectForm::kPart_Ears
+			};
+			UInt32 targetMask = 0;
+			for (size_t i = 0; i < sizeof(kParts) / sizeof(kParts[0]); ++i)
+			{
+				if (selArmor->HasPartOf(kParts[i]))
+					targetMask |= kParts[i];
+			}
 			if (!targetMask)
 				return nullptr;
 
-			// Percorre slots padrao do jogador para encontrar peca equipada no mesmo slot
 			ExtraContainerChanges *ex = g_thePlayer->extraData.GetExtraData<ExtraContainerChanges>();
 			InventoryChanges *ch = ex ? ex->changes : nullptr;
 			if (!ch || !ch->entryList)
@@ -139,12 +157,21 @@ namespace CECore
 
 			for (InventoryEntryData *entry : *ch->entryList)
 			{
-				if (!entry || !entry->baseForm || !entry->baseForm->IsArmor())
+				if (!entry || !entry->baseForm || !entry->baseForm->IsArmor() || !entry->extraList)
 					continue;
-				if (!entry->IsWorn())
+				bool worn = false;
+				for (BaseExtraList *xl : *entry->extraList)
+				{
+					if (xl && (xl->HasType<ExtraWorn>() || xl->HasType<ExtraWornLeft>()))
+					{
+						worn = true;
+						break;
+					}
+				}
+				if (!worn)
 					continue;
 				TESObjectARMO *eqArmor = static_cast<TESObjectARMO *>(entry->baseForm);
-				if ((eqArmor->bipedObject.GetSlotMask() & targetMask) != 0)
+				if (eqArmor->HasPartOf(targetMask))
 					return eqArmor;
 			}
 		}

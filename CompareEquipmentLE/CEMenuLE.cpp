@@ -32,7 +32,7 @@ namespace
 	PendingState s_pending;
 	bool         s_isShowing = false;
 
-	class CompareUITask : public UIDelegate_v1
+	class CompareUITask : public UIDelegate
 	{
 	public:
 		virtual void Run() override
