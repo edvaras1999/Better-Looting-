@@ -1,4 +1,5 @@
 ﻿#include "LootMenu.h"
+#include "DetailsCard.h"
 #include "Settings.h"
 #include "Highlight.h"
 #include "Equip.h"
@@ -1662,7 +1663,54 @@ void LootMenu::UI_Open(GFxMovieView *a_view)
 	{
 		TESForm *form = itemData.pEntry->baseForm;
 		double rowColor = (double)0xFFFFFF;
-		std::string displayStr = itemData.GetName() ? itemData.GetName() : "";
+		const char *rowHex = "#FFFFFF";
+		const char *rawItemName = itemData.GetName() ? itemData.GetName() : "";
+		std::string displayStr = rawItemName;
+
+		if (Settings::bSmartItemColors)
+		{
+			const int itemVal = (int)itemData.GetValue();
+			const double itemWt = itemData.GetWeight();
+			const double vpw = (itemWt > 0.0) ? ((double)itemVal / itemWt) : ((itemVal > 0) ? 1000.0 : 0.0);
+			const int itype = (int)itemData.GetType();
+			const bool isLegendary = itemData.IsQuestItem() ||
+				itype == ItemData::kType_MiscArtifact ||
+				itype == ItemData::kType_MiscDragonClaw ||
+				itype == ItemData::kType_SoulGemAzura ||
+				itemVal >= 1000;
+
+			if (isLegendary)
+			{
+				rowColor = (double)0xFFD700; rowHex = "#FFD700";  // lendario / unico / missao
+			}
+			else if (form->Is(FormType::Book))
+			{
+				TESObjectBOOK *book = static_cast<TESObjectBOOK*>(form);
+				if (!book->IsRead())
+				{
+					if (book->data.flags & TESObjectBOOK::Data::kType_Skill)
+					{
+						rowColor = (double)0x66CCFF; rowHex = "#66CCFF";  // skill book nao lido
+					}
+					else
+					{
+						rowColor = (double)0x88CCFF; rowHex = "#88CCFF";  // livro nao lido
+					}
+				}
+			}
+			else if ((form->IsArmor() || form->IsWeapon()) && itemData.IsEnchanted())
+			{
+				rowColor = (double)0xC59BFF; rowHex = "#C59BFF";  // especial: encantado
+			}
+			else if (itemVal >= 150 || (itemWt > 0.0 && vpw >= 10.0))
+			{
+				rowColor = (double)0x98E698; rowHex = "#98E698";  // bom valor
+			}
+			else if (itemVal < 10 && itemWt > 0.0)
+			{
+				rowColor = (double)0xA0A0A0; rowHex = "#A0A0A0";  // lixo / baixo valor
+			}
+		}
 
 		if (isPickpocket && Settings::bShowPickpocketChance)
 		{
@@ -1674,27 +1722,16 @@ void LootMenu::UI_Open(GFxMovieView *a_view)
 			if (chance > 90.0) chance = 90.0;
 			const int pct = (int)(chance + 0.5);
 
-			char pctBuf[16];
-			sprintf_s(pctBuf, " (%d%%)", pct);
-			displayStr += pctBuf;
+			const char *pctHex = "#FF4444";                 // vermelho
+			if (pct >= 75) pctHex = "#66FF66";              // verde
+			else if (pct >= 50) pctHex = "#FFD700";         // amarelo
+			else if (pct >= 25) pctHex = "#FF9933";         // laranja
 
-			if (pct >= 75) rowColor = (double)0x66FF66;       // verde
-			else if (pct >= 50) rowColor = (double)0xFFD700;  // amarelo
-			else if (pct >= 25) rowColor = (double)0xFF9933;  // laranja
-			else rowColor = (double)0xFF4444;                 // vermelho
-		}
-		else if (Settings::bSmartItemColors)
-		{
-			if (itemData.IsQuestItem())
-				rowColor = (double)0xFFD700;                  // dourado: missao
-			else if (form->Is(FormType::Book))
-			{
-				TESObjectBOOK *book = static_cast<TESObjectBOOK*>(form);
-				if (!book->IsRead())
-					rowColor = (book->data.flags & TESObjectBOOK::Data::kType_Skill) ? (double)0x44EEFF : (double)0x88CCFF;
-			}
-			else if ((form->IsArmor() || form->IsWeapon()) && itemData.IsEnchanted())
-				rowColor = (double)0xCC99FF;                  // lilas: encantado
+			// cor do nome/icone fica para classe/valor; apenas a percentagem usa a cor de pickpocket
+			char htmlBuf[512];
+			sprintf_s(htmlBuf, "<font color=\"%s\">%s</font> <font color=\"%s\">(%d%%)</font>",
+				rowHex, rawItemName, pctHex, pct);
+			displayStr = htmlBuf;
 		}
 
 		GFxValue name;
@@ -1714,23 +1751,32 @@ void LootMenu::UI_Open(GFxMovieView *a_view)
 		item.SetMember("count", count);
 		item.SetMember("value", value);
 		item.SetMember("weight", weight);
+		const double vpwVal = (itemData.GetWeight() > 0.0) ? ((double)itemData.GetValue() / itemData.GetWeight()) : 0.0;
+		item.SetMember("valuePerWeight", GFxValue(vpwVal));
 		item.SetMember("stolen", stolen);
 		item.SetMember("isStolen", stolen);
+		item.SetMember("stolenIcon", stolen);
+		item.SetMember("quest", GFxValue(itemData.IsQuestItem()));
+		item.SetMember("isQuest", GFxValue(itemData.IsQuestItem()));
 		item.SetMember("iconLabel", iconLabel);
 		item.SetMember("iconColor", colorVal);
 		item.SetMember("textColor", colorVal);
+		item.SetMember("textColorDefault", colorVal);
 		item.SetMember("skyui_itemDataProcessed", processed);
 		if (form->Is(FormType::Book))
 		{
 			TESObjectBOOK *book = static_cast<TESObjectBOOK*>(form);
 			GFxValue isRead = book->IsRead();
 			item.SetMember("read", isRead);
+			item.SetMember("isRead", isRead);
+			item.SetMember("readIcon", isRead);
 		}
 
 		if (form->IsArmor() || form->IsWeapon())
 		{
 			GFxValue isEnchanted = itemData.IsEnchanted();
 			item.SetMember("enchanted", isEnchanted);
+			item.SetMember("enchantIcon", isEnchanted);
 		}
 
 		items.PushBack(item);
@@ -1747,8 +1793,23 @@ void LootMenu::UI_Open(GFxMovieView *a_view)
 	GFxValue index = (double)m_selectedIndex;
 	a_view->SetVariable("_root.lootMenu.itemList.selectedIndex", index);
 
+	{
+		const double targetAlpha = (Settings::iLootMode == 1 && !m_engaged)
+			? (double)Settings::iAlphaPassive
+			: (double)Settings::iAlphaNormal;
+		GFxValue alphaVal(targetAlpha);
+		a_view->SetVariable("_root.lootMenu._alpha", alphaVal);
+	}
+
 	GFxValue shown(true);
 	a_view->SetVariable("_root.lootMenu._visible", shown);
+
+	// atualiza o cartao de detalhes para o item selecionado
+	const bool passiveInactive = (Settings::iLootMode == 1 && !m_engaged);
+	if (m_selectedIndex >= 0 && m_selectedIndex < (SInt32)m_items.size())
+		DetailsCardMenu::UpdateFromLootMenu(&m_items[m_selectedIndex], m_containerRef, true, passiveInactive);
+	else
+		DetailsCardMenu::Clear();
 }
 
 
@@ -1764,6 +1825,18 @@ void LootMenu::UI_ButtonBar(GFxMovieView *a_view)
 
 	if (!m_containerRef)
 		return;
+
+	// transparencia adaptativa no modo passivo (ex.: 50% quando inativo, 100% quando selecionado)
+	{
+		const double targetAlpha = (Settings::iLootMode == 1 && !m_engaged)
+			? (double)Settings::iAlphaPassive
+			: (double)Settings::iAlphaNormal;
+		GFxValue alphaVal(targetAlpha);
+		a_view->SetVariable("_root.lootMenu._alpha", alphaVal);
+	}
+
+	if (m_selectedIndex >= 0 && m_selectedIndex < (SInt32)m_items.size())
+		DetailsCardMenu::UpdateFromLootMenu(&m_items[m_selectedIndex], m_containerRef, true, (Settings::iLootMode == 1 && !m_engaged));
 
 	// modo passivo, menu ainda nao selecionado: so a dica de como o selecionar
 	if (Settings::iLootMode == 1 && !m_engaged)
@@ -1891,6 +1964,7 @@ void LootMenu::UI_Close(GFxMovieView *a_view)
 
 	GFxValue hidden(false);
 	a_view->SetVariable("_root.lootMenu._visible", hidden);
+	DetailsCardMenu::Clear();
 }
 
 
@@ -1900,6 +1974,11 @@ void LootMenu::UI_SetIndex(GFxMovieView *a_view)
 
 	GFxValue index = (double)m_selectedIndex;
 	a_view->SetVariable("_root.lootMenu.itemList.selectedIndex", index);
+	const bool passiveInactive = (Settings::iLootMode == 1 && !m_engaged);
+	if (m_containerRef && m_selectedIndex >= 0 && m_selectedIndex < (SInt32)m_items.size())
+		DetailsCardMenu::UpdateFromLootMenu(&m_items[m_selectedIndex], m_containerRef, true, passiveInactive);
+	else
+		DetailsCardMenu::Clear();
 }
 
 

@@ -100,6 +100,7 @@
     <ClCompile Include="Hooks.cpp" />
     <ClCompile Include="ItemData.cpp" />
     <ClCompile Include="LootMenu.cpp" />
+    <ClCompile Include="DetailsCard.cpp" />
     <ClCompile Include="main.cpp" />
     <ClCompile Include="AutoLoot.cpp" />
     <ClCompile Include="BTPS.cpp" />
@@ -128,6 +129,8 @@
     <ClInclude Include="Hooks.h" />
     <ClInclude Include="ItemData.h" />
     <ClInclude Include="LootMenu.h" />
+    <ClInclude Include="DetailsCard.h" />
+    <ClInclude Include="CompareBridge.h" />
     <ClInclude Include="AutoLoot.h" />
     <ClInclude Include="BTPS.h" />
     <ClInclude Include="Equip.h" />

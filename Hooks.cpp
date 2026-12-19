@@ -14,6 +14,7 @@
 
 #include "Hooks.h"
 #include "LootMenu.h"
+#include "DetailsCard.h"
 #include "Settings.h"
 #include "Highlight.h"
 #include "AutoLoot.h"
@@ -265,6 +266,7 @@ public:
 					healMenu->CheckProximity();
 					BTPS::SetWidgetHidden(healMenu->IsInteractive());	// o widget do BTPS so se esconde com a nossa janela a responder
 				}
+				DetailsCardMenu::Tick();
 			}
 		}
 

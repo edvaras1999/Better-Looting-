@@ -20,6 +20,8 @@
 #include <d3d9.h>
 #include <stdio.h>
 #include <string.h>
+#include <string>
+#include <vector>
 
 #include <SKSE/DebugLog.h>
 
@@ -300,7 +302,53 @@ namespace
 
 		const char *visuals[] = { "Redesigned", "Original (QuickLootIE)" };
 		if (ComboKey(L("Loot window look", "Visual da janela de loot"), "iVisual", visuals, 2))
+		{
+			Settings::SetCustomSwfAndSave("");
 			LootMenu::RequestVisualReload();
+		}
+		{
+			static std::vector<std::string> s_skins;
+			static DWORD s_lastScan = 0;
+			const DWORD now = GetTickCount();
+			if (s_lastScan == 0 || now - s_lastScan > 5000)
+			{
+				s_lastScan = now;
+				s_skins.clear();
+				WIN32_FIND_DATAA fd;
+				HANDLE h = FindFirstFileA("Data\\Interface\\LootMenu*.swf", &fd);
+				if (h != INVALID_HANDLE_VALUE)
+				{
+					do
+					{
+						if (!(fd.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY))
+							s_skins.push_back(fd.cFileName);
+					} while (FindNextFileA(h, &fd));
+					FindClose(h);
+				}
+			}
+			if (!s_skins.empty())
+			{
+				const char *curLabel = Settings::sCustomSwf[0] ? Settings::sCustomSwf : L("(Auto / preset above)", "(Auto / opcoes acima)");
+				if (ImGui::BeginCombo(L("Custom SWF skin", "Skin SWF personalizada"), curLabel))
+				{
+					if (ImGui::Selectable(L("(Auto / preset above)", "(Auto / opcoes acima)"), Settings::sCustomSwf[0] == 0))
+					{
+						Settings::SetCustomSwfAndSave("");
+						LootMenu::RequestVisualReload();
+					}
+					for (size_t i = 0; i < s_skins.size(); ++i)
+					{
+						const bool sel = (_stricmp(Settings::sCustomSwf, s_skins[i].c_str()) == 0);
+						if (ImGui::Selectable(s_skins[i].c_str(), sel))
+						{
+							Settings::SetCustomSwfAndSave(s_skins[i].c_str());
+							LootMenu::RequestVisualReload();
+						}
+					}
+					ImGui::EndCombo();
+				}
+			}
+		}
 
 		ImGui::SeparatorText(L("Loot window mode", "Modo da janela de loot"));
 		const char *modes[] = { L("Standard", "Padrao"), L("Passive (select the menu to use it)", "Passivo (selecionar o menu para o usar)") };
@@ -308,6 +356,13 @@ namespace
 		Toggle("bKeepOpenNear");
 		Slider("iKeepOpenDistance");
 		Toggle("bEngageByScroll");
+		{
+			int ap = GetI("iAlphaPassive");
+			if (ImGui::SliderInt(L("Passive mode opacity (%)", "Opacidade no modo passivo (%)"), &ap, 10, 100, "%d%%", ImGuiSliderFlags_NoInput))
+				SetI("iAlphaPassive", ap, false);
+			if (ImGui::IsItemDeactivatedAfterEdit())
+				SetI("iAlphaPassive", GetI("iAlphaPassive"), true);
+		}
 
 		ImGui::SeparatorText(L("Behavior", "Comportamento"));
 		Toggle("bDisableInCombat");
@@ -417,6 +472,13 @@ namespace
 		Toggle("bHLIgnoreUnnamed");
 		Slider("iHLCrosshairMs");
 		Slider("iHLFillPercent");
+		{
+			const char *hlStyles[] = {
+				L("Soft improved (subtle fill + smooth rim)", "Suave melhorado (preenchimento minimo + borda suave)"),
+				L("Thin outline only (no fill)", "Contorno fino (sem preenchimento)")
+			};
+			ComboKey(L("Highlight style", "Estilo do realce"), "iHLStyle", hlStyles, 2);
+		}
 
 		ImGui::SeparatorText(L("Area scan", "Varrimento por raio"));
 		Toggle("bHLScanEnabled");
@@ -510,6 +572,78 @@ namespace
 		ImGui::TextDisabled("%s", L("Name filters and forbid lists: BetterLooting_AutoLoot.ini.", "Filtros de nome e listas de proibicao: BetterLooting_AutoLoot.ini."));
 	}
 
+	void PageDetails()
+	{
+		Toggle(L("Enable Details Card", "Ativar Cartao de Detalhes"), "bDetailsEnabled");
+		Toggle(L("Show on world items (crosshair)", "Mostrar em itens no mundo (mira)"), "bDetailsWorld");
+		const char *sides[] = { L("Left", "Esquerda"), L("Right", "Direita"), L("Below", "Por baixo") };
+		ComboKey(L("Card position", "Posicao do cartao"), "iDetailsSide", sides, 3);
+		int sc = GetI("iDetailsScale");
+		if (ImGui::SliderInt(L("Card scale (%)", "Escala do cartao (%)"), &sc, 50, 200))
+			SetI("iDetailsScale", sc, false);
+		if (ImGui::IsItemDeactivatedAfterEdit())
+			SetI("iDetailsScale", GetI("iDetailsScale"), true);
+		int op = GetI("iDetailsBgOpacity");
+		if (ImGui::SliderInt(L("Background opacity (%)", "Opacidade do fundo (%)"), &op, 0, 100))
+			SetI("iDetailsBgOpacity", op, false);
+		if (ImGui::IsItemDeactivatedAfterEdit())
+			SetI("iDetailsBgOpacity", GetI("iDetailsBgOpacity"), true);
+		Toggle(L("Show category icons", "Mostrar icones de categoria"), "bDetailsIcons");
+		Toggle(L("Compare vs equipped weapon", "Comparar com arma equipada"), "bDetailsCompare");
+		int rows = GetI("iDetailsMaxRows");
+		if (ImGui::SliderInt(L("Max info rows", "Maximo de linhas"), &rows, 1, 8))
+			SetI("iDetailsMaxRows", rows, false);
+		if (ImGui::IsItemDeactivatedAfterEdit())
+			SetI("iDetailsMaxRows", GetI("iDetailsMaxRows"), true);
+		Toggle(L("Show plugin mod index (hex)", "Mostrar indice do plugin (hex)"), "bDetailsPluginSource");
+
+		ImGui::SeparatorText(L("CompareEquipmentLE (external plugin)", "CompareEquipmentLE (plugin externo)"));
+		{
+			const char *ceIni = "Data\\SKSE\\Plugins\\CompareEquipmentLE.ini";
+			const bool ceLoaded = (GetModuleHandleA("CompareEquipmentLE.dll") != nullptr);
+			ImGui::TextDisabled(ceLoaded
+				? L("Status: loaded (DetailsCard auto-hides while comparing)", "Estado: carregado (DetailsCard esconde-se ao comparar)")
+				: L("Status: not loaded (settings still saved to CompareEquipmentLE.ini)", "Estado: nao carregado (opcoes guardam-se em CompareEquipmentLE.ini)"));
+
+			auto readInt = [ceIni](const char *sec, const char *key, int def) -> int {
+				return (int)GetPrivateProfileIntA(sec, key, def, ceIni);
+			};
+			auto writeInt = [ceIni](const char *sec, const char *key, int val) {
+				char buf[32];
+				sprintf_s(buf, "%d", val);
+				WritePrivateProfileStringA(sec, key, buf, ceIni);
+			};
+
+			bool ceEn = readInt("General", "bEnabled", 1) != 0;
+			if (ImGui::Checkbox(L("Enable CompareEquipmentLE", "Ativar CompareEquipmentLE"), &ceEn))
+				writeInt("General", "bEnabled", ceEn ? 1 : 0);
+
+			bool ceBL = readInt("BetterLooting", "bEnabled", 1) != 0;
+			if (ImGui::Checkbox(L("Use Better Looting selection (QuickLoot)", "Usar selecao do Better Looting (QuickLoot)"), &ceBL))
+				writeInt("BetterLooting", "bEnabled", ceBL ? 1 : 0);
+
+			bool ceWorld = readInt("OutOfMenu", "bEnabled", 1) != 0;
+			if (ImGui::Checkbox(L("Enable in world (crosshair)", "Ativar no mundo (mira)"), &ceWorld))
+				writeInt("OutOfMenu", "bEnabled", ceWorld ? 1 : 0);
+
+			bool ceToggle = readInt("OutOfMenu", "bToggleMode", 1) != 0;
+			if (ImGui::Checkbox(L("Toggle mode (off = hold key)", "Modo alternar (desligado = manter tecla)"), &ceToggle))
+				writeInt("OutOfMenu", "bToggleMode", ceToggle ? 1 : 0);
+
+			int ceScale = readInt("General", "iScale", 100);
+			if (ImGui::SliderInt(L("Compare card scale (%)", "Escala dos cartoes de comparacao (%)"), &ceScale, 50, 200, "%d%%", ImGuiSliderFlags_NoInput))
+				writeInt("General", "iScale", ceScale);
+
+			int ceAlpha = readInt("General", "iBgAlpha", 88);
+			if (ImGui::SliderInt(L("Compare background opacity (%)", "Opacidade do fundo de comparacao (%)"), &ceAlpha, 0, 100, "%d%%", ImGuiSliderFlags_NoInput))
+				writeInt("General", "iBgAlpha", ceAlpha);
+
+			int ceVK = readInt("Controls", "iCompareKeyVK", 86);
+			if (ImGui::SliderInt(L("Compare hotkey (VK code, 86 = V)", "Tecla de comparacao (codigo VK, 86 = V)"), &ceVK, 8, 222, "%d", ImGuiSliderFlags_NoInput))
+				writeInt("Controls", "iCompareKeyVK", ceVK);
+		}
+	}
+
 	void PageCorpses()
 	{
 		ImGui::SeparatorText(L("Lootable corpses", "Cadaveres com loot"));
@@ -542,6 +676,7 @@ namespace
 				if (ImGui::BeginTabItem(L("General", "Geral")))			{ PageGeneral();	ImGui::EndTabItem(); }
 				if (ImGui::BeginTabItem(L("Controls", "Controlos")))	{ PageControls();	ImGui::EndTabItem(); }
 				if (ImGui::BeginTabItem(L("Highlight", "Realce")))		{ PageHighlight();	ImGui::EndTabItem(); }
+				if (ImGui::BeginTabItem(L("Details", "Detalhes")))		{ PageDetails();	ImGui::EndTabItem(); }
 				if (ImGui::BeginTabItem(L("Auto-loot", "Apanhar auto")))	{ PageAutoLoot();	ImGui::EndTabItem(); }
 				if (ImGui::BeginTabItem(L("Corpses", "Cadaveres")))		{ PageCorpses();	ImGui::EndTabItem(); }
 				ImGui::EndTabBar();

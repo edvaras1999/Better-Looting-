@@ -122,6 +122,17 @@ bool	Settings::bShowPickpocketChance = true;
 bool	Settings::bSmartItemColors = true;
 int		Settings::iALMassHoldMs = 3000;
 int		Settings::iKhaosFontScale = 135;
+int		Settings::iHLStyle = 0;
+int		Settings::iAlphaPassive = 50;
+bool	Settings::bDetailsEnabled = true;
+bool	Settings::bDetailsWorld = true;
+int		Settings::iDetailsSide = 2;
+int		Settings::iDetailsScale = 100;
+int		Settings::iDetailsBgOpacity = 70;
+bool	Settings::bDetailsIcons = true;
+bool	Settings::bDetailsCompare = true;
+int		Settings::iDetailsMaxRows = 4;
+bool	Settings::bDetailsPluginSource = false;
 int		Settings::iLanguage = 0;		// English
 
 namespace
@@ -249,6 +260,17 @@ namespace
 		{ "bSmartItemColors",		&Settings::bSmartItemColors,			true,	1,		0,		1 },
 		{ "iALMassHoldMs",			&Settings::iALMassHoldMs,				false,	3000,	0,		10000 },
 		{ "iKhaosFontScale",		&Settings::iKhaosFontScale,			false,	135,	100,	250 },
+		{ "iHLStyle",				&Settings::iHLStyle,				false,	0,		0,		1 },
+		{ "iAlphaPassive",			&Settings::iAlphaPassive,			false,	50,		10,		100 },
+		{ "bDetailsEnabled",		&Settings::bDetailsEnabled,			true,	1,		0,		1 },
+		{ "bDetailsWorld",			&Settings::bDetailsWorld,			true,	1,		0,		1 },
+		{ "iDetailsSide",			&Settings::iDetailsSide,			false,	2,		0,		2 },
+		{ "iDetailsScale",			&Settings::iDetailsScale,			false,	100,	50,		200 },
+		{ "iDetailsBgOpacity",		&Settings::iDetailsBgOpacity,		false,	70,		0,		100 },
+		{ "bDetailsIcons",			&Settings::bDetailsIcons,			true,	1,		0,		1 },
+		{ "bDetailsCompare",			&Settings::bDetailsCompare,			true,	1,		0,		1 },
+		{ "iDetailsMaxRows",		&Settings::iDetailsMaxRows,			false,	4,		1,		8 },
+		{ "bDetailsPluginSource",	&Settings::bDetailsPluginSource,		true,	0,		0,		1 },
 		{ "iLanguage",				&Settings::iLanguage,				false,	0,		0,		1 },
 	};
 
@@ -359,6 +381,13 @@ bool Settings::Set(const char *name, int val)
 	return true;
 }
 
+
+void Settings::SetCustomSwfAndSave(const char *name)
+{
+	if (!name) name = "";
+	strncpy_s(Settings::sCustomSwf, name, _TRUNCATE);
+	WritePrivateProfileStringA(kSection, "sCustomSwf", Settings::sCustomSwf, IniPath());
+}
 
 bool Settings::SetAndSave(const char *name, int val)
 {

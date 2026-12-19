@@ -33,7 +33,8 @@ namespace
 	const int kClassicSlots = 12;			// brilho classico (o do inicio), sem cor
 	const int kClassicColor = 5;			// indice de cor do classico
 	const int kClassicBase = kLevels * kColors * kSlots;
-	const int kTotalShaders = kClassicBase + kClassicSlots;
+	const int kThinBase = kClassicBase + kClassicSlots;
+	const int kTotalShaders = kThinBase + kLevels * kColors * kSlots;
 	const int kCrosshairSlots = 4;
 	const UInt32 kFirstLocalID = 0x801;
 	const int kOffFullAlphaTime = 0x40;		// edgeEffectFullAlphaTime dentro dos dados do EFSH
@@ -41,11 +42,11 @@ namespace
 	const float kCrosshairFullAlpha = 0.4f;
 
 	const UInt8 kPalette[kColors][3] = {
-		{ 255, 215, 0 },	// dourado
-		{ 255, 255, 255 },	// branco
-		{ 0, 255, 102 },	// verde
-		{ 0, 200, 255 },	// ciano
-		{ 255, 40, 40 }		// vermelho
+		{ 235, 198, 92 },	// dourado suave
+		{ 228, 228, 232 },	// branco suave
+		{ 110, 215, 145 },	// verde suave
+		{ 95, 195, 228 },	// ciano suave
+		{ 225, 85, 85 }		// vermelho suave
 	};
 
 	TESEffectShader	*g_shaders[kTotalShaders] = {};
@@ -161,7 +162,10 @@ namespace
 				return;
 
 			const int level = LevelFromPercent(Settings::iHLFillPercent);
-			shader = g_shaders[(level * kColors + ClampColor(color)) * kSlots + slot];
+			const int styleBase = (Settings::iHLStyle == 1) ? kThinBase : 0;
+			shader = g_shaders[styleBase + (level * kColors + ClampColor(color)) * kSlots + slot];
+			if (!shader && styleBase != 0)
+				shader = g_shaders[(level * kColors + ClampColor(color)) * kSlots + slot];
 		}
 
 		if (!shader)

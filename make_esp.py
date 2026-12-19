@@ -32,8 +32,9 @@ BASE_DATA = bytes.fromhex(
 )
 
 
-COLORS = [('Gold', (255, 215, 0)), ('White', (255, 255, 255)), ('Green', (0, 255, 102)),
-          ('Cyan', (0, 200, 255)), ('Red', (255, 40, 40))]
+# Cores ligeiramente dessaturadas para parecerem mais naturais sobre as texturas do jogo
+COLORS = [('Gold', (235, 198, 92)), ('White', (228, 228, 232)), ('Green', (110, 215, 145)),
+          ('Cyan', (95, 195, 228)), ('Red', (225, 85, 85))]
 SLOTS = 12
 CROSSHAIR_SLOTS = 4
 # (percentagem, alfa) por nivel de intensidade
@@ -42,12 +43,20 @@ FORM_VERSION = 43
 
 
 def palette_dds(rgb, factor=1.0):
-    """DDS (DXT1, 256x4) de cor solida: a textura de paleta do shader passa a dar a cor escolhida.
+    """DDS (DXT1, 256x4) com gradiente suave (ease-out) para um brilho mais natural e menos chapado.
     Com o bit "cinzento para cor" ligado, a cor do brilho vem desta paleta e nao das chaves de cor."""
-    r, g, b = (int(round(c * factor)) for c in rgb)
-    c565 = ((r >> 3) << 11) | ((g >> 2) << 5) | (b >> 3)
     width, height = 256, 4
-    data = struct.pack('<HHI', c565, c565, 0) * ((width // 4) * (height // 4))
+    blocks = []
+    nblocks = width // 4
+    for bx in range(nblocks):
+        t = bx / float(nblocks - 1) if nblocks > 1 else 1.0
+        # curva suave: mais fraco nas pontas/interior, mais nitido no centro/borda
+        curve = 0.25 + 0.75 * (t ** 0.75)
+        f = factor * curve
+        r, g, b = (max(0, min(255, int(round(c * f)))) for c in rgb)
+        c565 = ((r >> 3) << 11) | ((g >> 2) << 5) | (b >> 3)
+        blocks.append(struct.pack('<HHI', c565, c565, 0))
+    data = b''.join(blocks)
     header = (b'DDS ' + struct.pack('<7I', 124, 0x81007, height, width, len(data), 0, 0) + b'\x00' * 44 +
               struct.pack('<2I4s5I', 32, 4, b'DXT1', 0, 0, 0, 0, 0) + struct.pack('<5I', 0x1000, 0, 0, 0, 0))
     return header + data
@@ -83,18 +92,19 @@ def grup(label, recs):
             struct.pack('<HH', 0, 0) + struct.pack('<HH', 0, 0) + body)
 
 
-def shader_data(rgb, slot, alpha):
+def shader_data(rgb, slot, alpha, thin_outline=False):
     d = bytearray(BASE_DATA)
     r, g, b = rgb
-    d[0x10:0x14] = bytes((r, g, b, alpha))                    # preenchimento: cor 1 (alfa do nivel)
-    struct.pack_into('<f', d, 0x20, 0.01)                     # preenchimento: razao de alfa persistente
-    struct.pack_into('<f', d, 0x34, 1.0)                      # contorno: queda
+    fill_alpha = 0 if thin_outline else max(0, min(255, int(round(alpha * 0.25))))
+    d[0x10:0x14] = bytes((r, g, b, fill_alpha))               # preenchimento: cor 1
+    struct.pack_into('<f', d, 0x20, 0.0 if thin_outline else 0.01)
+    struct.pack_into('<f', d, 0x34, 3.5 if thin_outline else 2.8)            # contorno mais fino e suave
     d[0x38:0x3C] = bytes((r, g, b, alpha))                    # contorno: cor
-    struct.pack_into('<f', d, 0x3C, 0.1)                      # contorno: entrada
+    struct.pack_into('<f', d, 0x3C, 0.12)                     # contorno: entrada suave
     struct.pack_into('<f', d, 0x40, 0.4 if slot < CROSSHAIR_SLOTS else 2.6)   # contorno: tempo com alfa total
-    struct.pack_into('<f', d, 0x44, 0.3)                      # contorno: saida
+    struct.pack_into('<f', d, 0x44, 0.35)                     # contorno: saida suave
     struct.pack_into('<f', d, 0x48, 0.0)                      # contorno: razao de alfa persistente
-    struct.pack_into('<f', d, 0x54, 1.0)                      # preenchimento: razao de alfa total
+    struct.pack_into('<f', d, 0x54, 0.0 if thin_outline else 0.05)           # preenchimento quase zero / zero
     struct.pack_into('<f', d, 0x58, 1.0)                      # contorno: razao de alfa total
     # Outras cores do shader que no original eram brancas/cinzentas e deixavam o brilho branco:
     # 0x10C (cor do contorno), 0x138 e 0x13C (chaves de cor 2 e 3 do preenchimento). Mantem-se o byte de alfa.
@@ -141,7 +151,7 @@ for li, (percent, alpha) in enumerate(LEVELS):
             form_id = OWN | (FIRST_EFSH + (li * len(COLORS) + ci) * SLOTS + slot)
             efsh.append(rec('EFSH', form_id, [
                 sub('EDID', z('BetterLooting_FX_L%d_%s_%02d' % (li, cname, slot))),
-                sub('ICON', u'Effects\\Gradients\\BetterLooting_Fill0.dds'.encode('latin1') + b'\x00'),
+                sub('ICON', u'Effects\\Gradients\\BetterLooting_FillSoft.dds'.encode('latin1') + b'\x00'),
                 sub('ICO2', b'\x00'),
                 sub('NAM7', b'\x00'),
                 sub('NAM8', (u'Effects\\Gradients\\BetterLooting_%s_L%d.dds' % (cname, li)).encode('latin1') + b'\x00'),
@@ -160,6 +170,21 @@ for slot in range(SLOTS):
         sub('NAM9', b'\x00'),
         sub('DATA', classic_data(slot)),
     ]))
+
+# Estilo 1: contorno fino sem preenchimento (300 shaders extras apos os 12 classicos)
+for li, (percent, alpha) in enumerate(LEVELS):
+    for ci, (cname, rgb) in enumerate(COLORS):
+        for slot in range(SLOTS):
+            form_id = OWN | (FIRST_EFSH + len(efsh))
+            efsh.append(rec('EFSH', form_id, [
+                sub('EDID', z('BetterLooting_FX_Thin_L%d_%s_%02d' % (li, cname, slot))),
+                sub('ICON', u'Effects\\Gradients\\BetterLooting_FillNone.dds'.encode('latin1') + b'\x00'),
+                sub('ICO2', b'\x00'),
+                sub('NAM7', b'\x00'),
+                sub('NAM8', (u'Effects\\Gradients\\BetterLooting_%s_L%d.dds' % (cname, li)).encode('latin1') + b'\x00'),
+                sub('NAM9', b'\x00'),
+                sub('DATA', shader_data(rgb, slot, alpha, thin_outline=True)),
+            ]))
 
 import sys
 NO_MCM = '--no-mcm' in sys.argv          # edicao KHA-OS: sem a quest do MCM e sem o ficheiro .seq
@@ -193,5 +218,9 @@ for li, (percent, alpha) in enumerate(LEVELS):
         with open(os.path.join(tex_dir, 'BetterLooting_%s_L%d.dds' % (cname, li)), 'wb') as f:
             f.write(palette_dds(rgb, percent / 100.0))
 with open(os.path.join(tex_dir, 'BetterLooting_Fill0.dds'), 'wb') as f:
-    f.write(fill_dds(255))
+    f.write(fill_dds(40))
+with open(os.path.join(tex_dir, 'BetterLooting_FillSoft.dds'), 'wb') as f:
+    f.write(fill_dds(40))
+with open(os.path.join(tex_dir, 'BetterLooting_FillNone.dds'), 'wb') as f:
+    f.write(fill_dds(0))
 print('BetterLooting.esp: %d bytes, %d shaders; BetterLooting.seq: quest %08X' % (len(esp), len(efsh), ID_QUST))
