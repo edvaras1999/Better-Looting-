@@ -9,7 +9,7 @@ Look at a chest, a barrel or a body and its contents show up in a small window n
 Take one item, take everything, use or equip it, or open the container the usual way, without going through
 the inventory screen. Hold a key to light up nearby loot and lootable corpses.
 
-> Status: **v0.17**. Early versions are tested by one person; expect rough edges. See [CHANGES.md](CHANGES.md).
+> Status: **v0.18**. Early versions are tested by one person; expect rough edges. See [CHANGES.md](CHANGES.md).
 
 ## Features
 
@@ -127,6 +127,19 @@ until you pick something up.
 
 Install both. The BTPS widget hides while the loot window answers and shows again afterwards (the call is protected: if the
 LE version has a different API, the integration turns itself off). The mouse wheel is left to the BTPS when it uses it.
+
+## KHA-OS edition (no MCM)
+
+There is a second build of the same plugin that uses the **KHA-OS** menu instead of the SkyUI MCM. It has no Papyrus scripts and
+no MCM quest: the ESP only holds the glow shaders. Open KHA-OS in game and choose **Better Looting**: the page has the same five
+tabs (General, Controls, Highlight, Auto-loot, Corpses), the same texts (English, with Portuguese as an option) and writes to the
+same INI files. Without KHA-OS you still edit the INI files.
+
+- It is built by its own workflow, `.github/workflows/build-khaos.yml`, which produces the artifact `BetterLooting-KHAOS-instalacao`.
+  The normal workflow (`build.yml`, MCM edition) is unchanged.
+- It needs the Dear ImGui sources: upload `ThirdParty_imgui.zip` to the repository (the workflow unpacks it).
+- Install only one of the two editions: they share the file name `BetterLooting.dll`.
+- The page is tested only by compiling; if it ever fails three times it turns itself off and the game goes on.
 
 ## Configuration
 

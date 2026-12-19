@@ -1110,7 +1110,7 @@ bool AutoLoot::GetRule(const char *a_section, const char *a_key, int &a_out)
 }
 
 
-bool AutoLoot::SetRule(const char *a_section, const char *a_key, int a_value)
+bool AutoLoot::SetRule(const char *a_section, const char *a_key, int a_value, bool a_save)
 {
 	if (!a_section || !a_key)
 		return false;
@@ -1130,6 +1130,9 @@ bool AutoLoot::SetRule(const char *a_section, const char *a_key, int a_value)
 	{
 		return false;
 	}
+
+	if (!a_save)
+		return true;
 
 	// grava o valor ja limitado
 	int stored = 0;

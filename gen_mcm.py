@@ -151,3 +151,43 @@ out = out.replace('@@NCAT@@', str(len(C))).replace('@@NTYPES@@', '30')
 dst = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'papyrus', 'src', 'BetterLootingMCM.psc')
 open(dst, 'w', encoding='utf-8', newline='\n').write(out)
 print('BetterLootingMCM.psc gerado: %d linhas' % (out.count('\n') + 1))
+
+
+# ---------------------------------------------------------------------------------------------------------------
+# Tabelas para a pagina KHA-OS (betterlooting/KhaosTables.inl): os mesmos textos (EN/PT) e limites do MCM
+# ---------------------------------------------------------------------------------------------------------------
+def cstr(s):
+    return '"%s"' % s.replace('\\', '\\\\').replace('"', '\\"')
+
+def printf_fmt(fmt):
+    # '{0} ms' -> '%d ms'; '{0}%' -> '%d%%'
+    return fmt.replace('%', '%%').replace('{0}', '%d')
+
+lines = ['// Gerado por tools/gen_mcm.py - nao editar a mao. Tabelas da pagina KHA-OS (mesmos textos e limites do MCM).', '']
+lines.append('static const ToggleDef kToggles[] =\n{')
+for k, en, pt in T:
+    lines.append('\t{ %s, %s, %s },' % (cstr(k), cstr(en), cstr(pt)))
+lines.append('};\n')
+lines.append('static const SliderDef kSliders[] =\n{')
+for k, en, pt, mn, mx, st, fm in S:
+    lines.append('\t{ %s, %s, %s, %d, %d, %s },' % (cstr(k), cstr(en), cstr(pt), mn, mx, cstr(printf_fmt(fm))))
+lines.append('};\n')
+lines.append('static const KeyDef kKeys[] =\n{')
+for k, m, en, pt in A:
+    lines.append('\t{ %s, %s, %s, %s },' % (cstr(k), cstr(m), cstr(en), cstr(pt)))
+lines.append('};\n')
+lines.append('static const PadDef kPads[] =\n{')
+for k, m in P:
+    lines.append('\t{ %s, %s },' % (cstr(k), cstr(m)))
+lines.append('};\n')
+lines.append('static const PadButton kPadButtons[] =\n{')
+for mask, en, pt in PADS:
+    lines.append('\t{ %d, %s, %s },' % (mask, cstr(en), cstr(pt)))
+lines.append('};\n')
+lines.append('static const CatDef kCats[] =\n{')
+for k, en, pt, ex in C:
+    lines.append('\t{ %s, %s, %s, %d },' % (cstr(k), cstr(en), cstr(pt), ex))
+lines.append('};\n')
+inl = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'betterlooting', 'KhaosTables.inl')
+open(inl, 'w', encoding='utf-8', newline='\n').write('\n'.join(lines))
+print('KhaosTables.inl gerado')

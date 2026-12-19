@@ -45,6 +45,10 @@ the use/equip behaviour follow QuickLoot IE LE.
 | SKSE 1.7.3 | build dependency | Ian Patterson, Stephen Abel, Paul Connelly and the SKSE team | SKSE license |
 | SkyUI | MCM (runtime dependency, not included) | SkyUI team | see its Nexus page |
 
+| KHA-OS interface headers (`KhaosAPI.h`, `KhaosThemeAPI.h`) | KHA-OS edition (settings page) | Deno46 | included with the author's permission; they only declare the plugin contract, KHA-OS itself is not included |
+| Dear ImGui | KHA-OS edition (settings page, `ThirdParty_imgui.zip`) | Omar Cornut and contributors | MIT (`LICENSE.txt` of that archive) |
+| KHA-OS page and bridge of QuickLoot IE LE (`Khaos.cpp`) | the KHA-OS bridge, theme and window code of the settings page were adapted from it | Mhacks79 | GPL-3.0-or-later with exceptions |
+
 Entries marked TO BE CONFIRMED must be filled in before a public release.
 
 ## Developed with AI assistance

@@ -34,5 +34,5 @@ namespace AutoLoot
 	// regras lidas/alteradas pelo MCM. section "Type.<Nome>" com as chaves Pick, Glow, Color, MinValue,
 	// MinValuePerWeight, MinArmor, MinDamage.
 	bool GetRule(const char *a_section, const char *a_key, int &a_out);
-	bool SetRule(const char *a_section, const char *a_key, int a_value);
+	bool SetRule(const char *a_section, const char *a_key, int a_value, bool a_save = true);
 }

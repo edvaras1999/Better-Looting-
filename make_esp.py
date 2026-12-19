@@ -161,7 +161,13 @@ for slot in range(SLOTS):
         sub('DATA', classic_data(slot)),
     ]))
 
-n_total = 1 + len(efsh) + 2           # registos + 2 grupos (o jogo conta os grupos)
+import sys
+NO_MCM = '--no-mcm' in sys.argv          # edicao KHA-OS: sem a quest do MCM e sem o ficheiro .seq
+OUT_DIR = None
+if '--out' in sys.argv:
+    OUT_DIR = sys.argv[sys.argv.index('--out') + 1]
+
+n_total = 1 + len(efsh) + (1 if NO_MCM else 2)           # registos + grupos (o jogo conta os grupos)
 next_id = FIRST_EFSH + len(efsh)
 tes4 = rec('TES4', 0, [
     sub('HEDR', struct.pack('<fII', 1.7, n_total, next_id)),
@@ -171,14 +177,15 @@ tes4 = rec('TES4', 0, [
     sub('INTV', struct.pack('<I', 1)),
 ])
 
-esp = tes4 + grup('EFSH', efsh) + grup('QUST', [qust])
+esp = tes4 + grup('EFSH', efsh) + (b'' if NO_MCM else grup('QUST', [qust]))
 
-root = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'dist', 'Data')
+root = OUT_DIR if OUT_DIR else os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'dist', 'Data')
 os.makedirs(os.path.join(root, 'SEQ'), exist_ok=True)
 with open(os.path.join(root, 'BetterLooting.esp'), 'wb') as f:
     f.write(esp)
-with open(os.path.join(root, 'SEQ', 'BetterLooting.seq'), 'wb') as f:
-    f.write(struct.pack('<I', ID_QUST))
+if not NO_MCM:
+    with open(os.path.join(root, 'SEQ', 'BetterLooting.seq'), 'wb') as f:
+        f.write(struct.pack('<I', ID_QUST))
 tex_dir = os.path.join(root, 'Textures', 'Effects', 'Gradients')
 os.makedirs(tex_dir, exist_ok=True)
 for li, (percent, alpha) in enumerate(LEVELS):

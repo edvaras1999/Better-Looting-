@@ -6,10 +6,15 @@
 #include "Settings.h"
 #include "Console.h"
 #include "Hooks.h"
+#ifndef BL_KHAOS
 #include "Papyrus.h"
+#endif
 #include "Highlight.h"
 #include "AutoLoot.h"
 #include "BTPS.h"
+#ifdef BL_KHAOS
+#include "Khaos.h"
+#endif
 
 //========================================================
 // skse plugin
@@ -40,10 +45,12 @@ public:
 	{
 		SKSEPlugin::OnLoad();
 
-		// funcoes nativas para o MCM
+#ifndef BL_KHAOS
+		// funcoes nativas para o MCM (a edicao KHA-OS nao tem MCM nem scripts Papyrus)
 		const SKSEPapyrusInterface *papyrus = GetInterface(SKSEPapyrusInterface::Version_1);
 		if (papyrus)
 			papyrus->Register(&Papyrus::RegisterFunctions);
+#endif
 
 		// lista de cadaveres revistados guardada no save
 		Highlight::RegisterSerialization(GetInterface(SKSESerializationInterface::Version_4));
@@ -60,6 +67,9 @@ public:
 		Highlight::Init();
 		AutoLoot::Load();
 		BTPS::Init();
+#ifdef BL_KHAOS
+		Khaos::Init();
+#endif
 
 		if (LootMenu::Install())
 		{
