@@ -54,7 +54,7 @@ jobs:
           New-Item -ItemType Directory -Force $plugins | Out-Null
           New-Item -ItemType Directory -Force $iface | Out-Null
 
-          $dll = Get-ChildItem (Join-Path $ws 'ql_src\dll\CompareEquipmentLE') -Recurse -Filter 'CompareEquipmentLE.dll' | Select-Object -First 1
+          $dll = Get-ChildItem (Join-Path $ws 'ql_src\dll') -Recurse -Filter 'CompareEquipmentLE.dll' | Select-Object -First 1
           if (-not $dll) { throw 'CompareEquipmentLE.dll nao encontrada.' }
           Copy-Item $dll.FullName $plugins
           Copy-Item (Join-Path $ws 'CompareEquipmentLE\CompareEquipmentLE.ini') $plugins
