@@ -1,0 +1,284 @@
+name: Build BetterLooting KHA-OS (DLL + pacote sem MCM)
+
+# Edicao KHA-OS: o mesmo plugin, mas as definicoes ficam numa pagina do KHA-OS (Dear ImGui sobre o D3D9 do jogo) em vez do
+# MCM do SkyUI. Nao ha scripts Papyrus nem quest no ESP (o ESP so tem os shaders do brilho).
+# Corre a cada alteracao enviada ao repositorio e tambem em "Run workflow" na aba Actions.
+# No fim, baixe o artefacto "BetterLooting-KHAOS-instalacao" (zip pronto para instalar com o MO2).
+on:
+  workflow_dispatch:
+  push:
+    branches: [ main, master ]
+
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - name: Baixar o conteudo do repositorio
+        uses: actions/checkout@v4
+
+      - name: Organizar os ficheiros em pastas (caso tenham sido enviados soltos)
+        shell: pwsh
+        run: |
+          $ws = $env:GITHUB_WORKSPACE
+          $map = [ordered]@{
+            'main.cpp' = 'betterlooting'; 'LootMenu.cpp' = 'betterlooting'; 'LootMenu.h' = 'betterlooting'
+            'Hooks.cpp' = 'betterlooting'; 'Hooks.h' = 'betterlooting'; 'ItemData.cpp' = 'betterlooting'; 'ItemData.h' = 'betterlooting'
+            'Settings.cpp' = 'betterlooting'; 'Settings.h' = 'betterlooting'; 'Console.cpp' = 'betterlooting'; 'Console.h' = 'betterlooting'
+            'UTF8.cpp' = 'betterlooting'; 'Equip.cpp' = 'betterlooting'; 'Equip.h' = 'betterlooting'; 'BetterLooting.vcxproj' = 'betterlooting'
+            'Papyrus.cpp' = 'betterlooting'; 'Papyrus.h' = 'betterlooting'
+            'Highlight.cpp' = 'betterlooting'; 'Highlight.h' = 'betterlooting'
+            'AutoLoot.cpp' = 'betterlooting'; 'AutoLoot.h' = 'betterlooting'; 'BTPS.cpp' = 'betterlooting'; 'BTPS.h' = 'betterlooting'
+            'Khaos.cpp' = 'betterlooting'; 'Khaos.h' = 'betterlooting'; 'KhaosTables.inl' = 'betterlooting'
+            'KhaosAPI.h' = 'betterlooting'; 'KhaosThemeAPI.h' = 'betterlooting'; 'BetterLootingKhaos.vcxproj' = 'betterlooting'
+            'BetterLooting.ini' = 'dist\\Data\\SKSE\\Plugins'; 'BetterLooting_AutoLoot.ini' = 'dist\\Data\\SKSE\\Plugins'; 'LootMenuIE.swf' = 'dist\\Data\\Interface'; 'LootMenuRedesigned.swf' = 'dist\\Data\\Interface'
+            'make_esp.py' = 'tools'; 'gen_mcm.py' = 'tools'; 'mcm_template.psc' = 'tools'
+            'Quick_Loot_1_1f_Source_Files__for_modders_-73096-1-1f.7z' = 'third_party'
+          }
+          foreach ($name in $map.Keys) {
+            $src = Join-Path $ws $name
+            if (Test-Path $src -PathType Leaf) {
+              $dir = Join-Path $ws $map[$name]
+              New-Item -ItemType Directory -Force $dir | Out-Null
+              Move-Item $src (Join-Path $dir $name) -Force
+              Write-Host "Movido para a pasta certa: $name -> $($map[$name])"
+            }
+          }
+          # O arquivo da libSkyrim pode ter outro nome (o GitHub troca espacos e parenteses): qualquer .7z com "quick" e "loot" no nome serve.
+          foreach ($f in Get-ChildItem $ws -File -Filter '*.7z' | Where-Object { $_.Name -match '(?i)quick.?loot' }) {
+            $dir = Join-Path $ws 'third_party'
+            New-Item -ItemType Directory -Force $dir | Out-Null
+            Move-Item $f.FullName (Join-Path $dir $f.Name) -Force
+            Write-Host "Movido para third_party: $($f.Name)"
+          }
+          # O Dear ImGui pode vir como um unico zip (por exemplo ThirdParty_imgui.zip): vai para third_party.
+          foreach ($f in Get-ChildItem $ws -File -Filter '*.zip' | Where-Object { $_.Name -match '(?i)imgui' }) {
+            $dir = Join-Path $ws 'third_party'
+            New-Item -ItemType Directory -Force $dir | Out-Null
+            Move-Item $f.FullName (Join-Path $dir $f.Name) -Force
+            Write-Host "Movido para third_party: $($f.Name)"
+          }
+
+      - name: Garantir que nenhum fonte C++ fica de fora
+        shell: pwsh
+        run: |
+          # Qualquer .cpp/.h/.inl/.vcxproj solto na raiz vai para betterlooting.
+          $ws = $env:GITHUB_WORKSPACE
+          $dir = Join-Path $ws 'betterlooting'
+          New-Item -ItemType Directory -Force $dir | Out-Null
+          foreach ($f in Get-ChildItem $ws -File | Where-Object { $_.Extension -in '.cpp', '.h', '.inl', '.vcxproj' }) {
+            Move-Item $f.FullName (Join-Path $dir $f.Name) -Force
+            Write-Host "Movido (rede de seguranca): $($f.Name) -> betterlooting"
+          }
+
+      - name: Preparar o Dear ImGui
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $ws = $env:GITHUB_WORKSPACE
+          $target = Join-Path $ws 'betterlooting\ThirdParty\imgui'
+          if (Test-Path (Join-Path $target 'imgui.cpp')) {
+            Write-Host "Dear ImGui ja esta em betterlooting\ThirdParty\imgui"
+            exit 0
+          }
+          # 1) a pasta ThirdParty\imgui na raiz do repositorio
+          $root = Join-Path $ws 'ThirdParty\imgui'
+          $source = $null
+          if (Test-Path (Join-Path $root 'imgui.cpp')) { $source = $root }
+          # 2) um zip com o ImGui (em qualquer pasta do repositorio)
+          if (-not $source) {
+            $zip = Get-ChildItem $ws -Recurse -File -Filter '*.zip' -ErrorAction SilentlyContinue |
+              Where-Object { $_.Name -match '(?i)imgui' -and $_.FullName -notmatch '\\\\(imgui_tmp|ql_src)\\\\' } | Select-Object -First 1
+            if ($zip) {
+              $tmp = Join-Path $ws 'imgui_tmp'
+              Expand-Archive -Path $zip.FullName -DestinationPath $tmp -Force
+              $found = Get-ChildItem $tmp -Recurse -Filter 'imgui.cpp' | Select-Object -First 1
+              if ($found) { $source = $found.Directory.FullName; Write-Host "Dear ImGui do zip: $($zip.Name)" }
+            }
+          }
+          # 3) ultimo recurso: descarregar uma versao oficial
+          if (-not $source) {
+            Write-Host 'AVISO: o Dear ImGui nao esta no repositorio; a descarregar a versao 1.92.0 (pode diferir da usada nos testes).'
+            $tmp = Join-Path $ws 'imgui_tmp'
+            New-Item -ItemType Directory -Force $tmp | Out-Null
+            $zipPath = Join-Path $tmp 'imgui.zip'
+            Invoke-WebRequest -Uri 'https://github.com/ocornut/imgui/archive/refs/tags/v1.92.0.zip' -OutFile $zipPath
+            Expand-Archive -Path $zipPath -DestinationPath (Join-Path $tmp 'x') -Force
+            $found = Get-ChildItem (Join-Path $tmp 'x') -Recurse -Filter 'imgui.cpp' | Select-Object -First 1
+            if ($found) { $source = $found.Directory.FullName }
+          }
+          if (-not $source) { throw 'Nao encontrei o Dear ImGui. Faca upload do ThirdParty_imgui.zip para a raiz do repositorio.' }
+          New-Item -ItemType Directory -Force $target | Out-Null
+          Copy-Item (Join-Path $source '*') $target -Recurse -Force
+          foreach ($need in @('imgui.cpp', 'imgui_draw.cpp', 'imgui_tables.cpp', 'imgui_widgets.cpp', 'backends\imgui_impl_dx9.cpp', 'backends\imgui_impl_win32.cpp')) {
+            if (-not (Test-Path (Join-Path $target $need))) { throw "Falta o ficheiro do Dear ImGui: $need" }
+          }
+          Write-Host "Dear ImGui pronto em $target"
+
+      - name: Preparar o MSBuild
+        uses: microsoft/setup-msbuild@v2
+
+      - name: Extrair a libSkyrim (codigo-fonte do QuickLoot 1.1f)
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $ws = $env:GITHUB_WORKSPACE
+          # Procura o .7z da libSkyrim: primeiro em third_party, depois em qualquer pasta do repositorio.
+          $archive = Get-ChildItem (Join-Path $ws 'third_party') -Filter '*.7z' -ErrorAction SilentlyContinue | Select-Object -First 1
+          if (-not $archive) {
+            $archive = Get-ChildItem $ws -Recurse -File -Filter '*.7z' -ErrorAction SilentlyContinue |
+              Where-Object { $_.FullName -notmatch '\\ql_src\\' } |
+              Sort-Object { if ($_.Name -match '(?i)quick.?loot') { 0 } else { 1 } } | Select-Object -First 1
+          }
+          if (-not $archive) {
+            Write-Host 'Ficheiros no repositorio (raiz e third_party):'
+            Get-ChildItem $ws -File | ForEach-Object { '  ' + $_.Name }
+            Get-ChildItem (Join-Path $ws 'third_party') -ErrorAction SilentlyContinue | ForEach-Object { '  third_party\' + $_.Name }
+            throw 'Nao encontrei nenhum ficheiro .7z no repositorio. Faca upload do arquivo do QuickLoot 1.1f (Source Files for modders).'
+          }
+          Write-Host "A usar: $($archive.FullName) ($($archive.Length) bytes)"
+          & "C:\Program Files\7-Zip\7z.exe" x $archive.FullName "-o$ws\ql_src" -y | Out-Null
+          if ($LASTEXITCODE -ne 0) { throw "O 7-Zip nao conseguiu abrir o arquivo (codigo $LASTEXITCODE)." }
+          $skseProj = Get-ChildItem "$ws\ql_src" -Recurse -Filter 'SKSE.vcxproj' | Select-Object -First 1
+          if (-not $skseProj) { throw 'Nao encontrei SKSE.vcxproj dentro do arquivo.' }
+          $dll = $skseProj.Directory.Parent.FullName
+          Write-Host "Raiz da libSkyrim: $dll"
+          Get-ChildItem $dll -Directory | ForEach-Object { '  ' + $_.Name }
+          "LIBSKYRIM_DLL=$dll" | Out-File -Append -Encoding utf8 $env:GITHUB_ENV
+
+      - name: Montar o projeto dentro da arvore da libSkyrim
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $ws = $env:GITHUB_WORKSPACE
+          $dll = $env:LIBSKYRIM_DLL
+          # Os projetos antigos pedem ToolsVersion 14.0; o MSBuild atual usa "Current".
+          foreach ($p in Get-ChildItem $dll -Recurse -Filter '*.vcxproj') {
+            $txt = Get-Content -Raw $p.FullName
+            $new = $txt -replace 'ToolsVersion="[0-9.]+"', 'ToolsVersion="Current"'
+            if ($new -ne $txt) { Set-Content -Path $p.FullName -Value $new -Encoding utf8; Write-Host "ToolsVersion ajustado: $($p.Name)" }
+          }
+          # PapyrusFunctions.h (libSkyrim) falta um "typename" que os compiladores antigos aceitavam e o v143 nao.
+          $pf = Join-Path $dll 'SKSE\include\SKSE\PapyrusFunctions.h'
+          $txt = Get-Content -Raw $pf
+          $fixed = [regex]::Replace($txt, 'GetTypeID<\s*type_at<', 'GetTypeID< typename type_at<')
+          if ($fixed -ne $txt) { Set-Content -Path $pf -Value $fixed -NoNewline -Encoding utf8; Write-Host 'PapyrusFunctions.h corrigido (typename)' }
+          else { Write-Host 'AVISO: nao encontrei o padrao a corrigir em PapyrusFunctions.h' }
+
+          $dest = Join-Path $dll 'BetterLooting'
+          New-Item -ItemType Directory -Force $dest | Out-Null
+          Copy-Item "$ws\betterlooting\*" $dest -Recurse -Force
+          Get-ChildItem $dest | Format-Table Name, Length
+
+      - name: Compilar (Release, 32 bits, edicao KHA-OS)
+        shell: pwsh
+        run: |
+          $dll = $env:LIBSKYRIM_DLL
+          $log = Join-Path $env:GITHUB_WORKSPACE 'build.log'
+          $opts = @('/m', '/p:Configuration=Release', '/p:Platform=Win32', '/p:PlatformToolset=v143',
+                    '/p:WindowsTargetPlatformVersion=10.0', "/p:SolutionDir=$dll\", '/v:minimal')
+          '=== BetterLooting KHA-OS (com SKSE.lib e Skyrim.lib da libSkyrim e o Dear ImGui) ===' | Out-File $log
+          msbuild "$dll\BetterLooting\BetterLootingKhaos.vcxproj" @opts 2>&1 | Tee-Object -FilePath $log -Append
+          if ($LASTEXITCODE -ne 0) {
+            Write-Host '=== PRIMEIROS ERROS (copie daqui) ==='
+            Select-String -Path $log -Pattern ' error ' | Select-Object -First 40 | ForEach-Object { $_.Line.Trim() }
+            throw "A compilacao falhou (codigo $LASTEXITCODE). Veja o build.log."
+          }
+
+      - name: Reunir o resultado
+        if: always()
+        shell: pwsh
+        run: |
+          $out = Join-Path $env:GITHUB_WORKSPACE 'out'
+          New-Item -ItemType Directory -Force $out | Out-Null
+          if ($env:LIBSKYRIM_DLL) {
+            # o projeto da edicao KHA-OS pode gerar BetterLootingKhaos.dll: no pacote chama-se sempre BetterLooting.dll
+            $built = Get-ChildItem $env:LIBSKYRIM_DLL -Recurse -Include 'BetterLooting.dll', 'BetterLootingKhaos.dll' -ErrorAction SilentlyContinue | Select-Object -First 1
+            if ($built) { Copy-Item $built.FullName (Join-Path $out 'BetterLooting.dll') }
+          }
+          $log = Join-Path $env:GITHUB_WORKSPACE 'build.log'
+          if (Test-Path $log) { Copy-Item $log $out }
+          "Passo concluido em $(Get-Date -Format s)" | Out-File (Join-Path $out 'info.txt')
+          Get-ChildItem $out | Format-Table Name, Length
+
+      - name: Guardar o resultado para download
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: dll-khaos
+          path: out
+          if-no-files-found: warn
+
+  package:
+    needs: [build]
+    runs-on: windows-latest
+    steps:
+      - name: Baixar o repositorio
+        uses: actions/checkout@v4
+
+      - name: Organizar os ficheiros em pastas (caso tenham sido enviados soltos)
+        shell: pwsh
+        run: |
+          $ws = $env:GITHUB_WORKSPACE
+          $map = [ordered]@{
+            'BetterLooting.ini' = 'dist\\Data\\SKSE\\Plugins'; 'BetterLooting_AutoLoot.ini' = 'dist\\Data\\SKSE\\Plugins'; 'LootMenuIE.swf' = 'dist\\Data\\Interface'; 'LootMenuRedesigned.swf' = 'dist\\Data\\Interface'
+            'make_esp.py' = 'tools'
+            'BetterLooting_Gold.dds' = 'dist\\Data\\Textures\\Effects\\Gradients'; 'BetterLooting_White.dds' = 'dist\\Data\\Textures\\Effects\\Gradients'
+            'BetterLooting_Green.dds' = 'dist\\Data\\Textures\\Effects\\Gradients'; 'BetterLooting_Cyan.dds' = 'dist\\Data\\Textures\\Effects\\Gradients'; 'BetterLooting_Red.dds' = 'dist\\Data\\Textures\\Effects\\Gradients'
+          }
+          foreach ($name in $map.Keys) {
+            $src = Join-Path $ws $name
+            if (Test-Path $src -PathType Leaf) {
+              $dir = Join-Path $ws $map[$name]
+              New-Item -ItemType Directory -Force $dir | Out-Null
+              Move-Item $src (Join-Path $dir $name) -Force
+              Write-Host "Movido para a pasta certa: $name -> $($map[$name])"
+            }
+          }
+
+      - name: Baixar a DLL
+        uses: actions/download-artifact@v4
+        with:
+          name: dll-khaos
+          path: dl/dll
+
+      - name: Gerar o ESP sem MCM (so com os shaders do brilho) e as texturas
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $ws = $env:GITHUB_WORKSPACE
+          python (Join-Path $ws 'tools\make_esp.py') --no-mcm --out (Join-Path $ws 'gen')
+          if ($LASTEXITCODE -ne 0) { throw 'O make_esp.py falhou.' }
+          if (-not (Test-Path (Join-Path $ws 'gen\BetterLooting.esp'))) { throw 'O ESP nao foi gerado.' }
+          Get-ChildItem (Join-Path $ws 'gen') -Recurse -File | ForEach-Object { $_.FullName.Replace($ws, '') + '  ' + $_.Length }
+
+      - name: Montar o pacote de instalacao
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $ws = $env:GITHUB_WORKSPACE
+          $pkg = Join-Path $ws 'pkg'
+          $data = Join-Path $pkg 'Data'
+          $plug = Join-Path $data 'SKSE\Plugins'
+          $iface = Join-Path $data 'Interface'
+          New-Item -ItemType Directory -Force $plug, $iface | Out-Null
+
+          $dll = Get-ChildItem (Join-Path $ws 'dl\dll') -Recurse -Filter 'BetterLooting.dll' | Select-Object -First 1
+          if (-not $dll) { throw 'Nao encontrei a BetterLooting.dll.' }
+          Copy-Item $dll.FullName $plug
+
+          Copy-Item (Join-Path $ws 'dist\Data\SKSE\Plugins\BetterLooting.ini') $plug
+          Copy-Item (Join-Path $ws 'dist\Data\SKSE\Plugins\BetterLooting_AutoLoot.ini') $plug
+          Copy-Item (Join-Path $ws 'dist\Data\Interface\LootMenuIE.swf') $iface
+          Copy-Item (Join-Path $ws 'dist\Data\Interface\LootMenuRedesigned.swf') $iface
+          Copy-Item (Join-Path $ws 'gen\BetterLooting.esp') $data
+          Copy-Item (Join-Path $ws 'gen\Textures') $data -Recurse -Force
+
+          Set-Content -Path (Join-Path $pkg 'LEIA-ME.txt') -Value 'Better Looting (edicao KHA-OS): precisa de SKSE. Nao usa o MCM nem scripts: o menu e a pagina Better Looting do KHA-OS (abra o KHA-OS e escolha Better Looting); sem o KHA-OS, edite o BetterLooting.ini e o BetterLooting_AutoLoot.ini. Instale este pacote (inclui o BetterLooting.esp, que deve ficar ativo: so tem os shaders do brilho) e DESATIVE o QuickLoot 1.1f (QuickLoot.dll, QuickLoot.ini e LootMenu.swf), senao os dois competem pelo loot. No log do SKSE (BetterLooting.log) confirme a linha "KHA-OS: pagina de definicoes preparada".'
+          Get-ChildItem $pkg -Recurse -File | ForEach-Object { $_.FullName.Replace($pkg, '') + '  ' + $_.Length }
+
+      - name: Guardar o pacote
+        uses: actions/upload-artifact@v4
+        with:
+          name: BetterLooting-KHAOS-instalacao
+          path: pkg
+          if-no-files-found: error
