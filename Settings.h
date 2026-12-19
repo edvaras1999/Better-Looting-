@@ -111,6 +111,12 @@ struct Settings
 	static int	iControlsView;		// controlos mostrados no MCM: 0 = automatico, 1 = teclado, 2 = comando
 	static int	iHLCorpseGlow;		// brilho dos cadaveres: 0 desligado, 1 classico, 2 dourado, 3 branco, 4 verde, 5 ciano, 6 vermelho
 	static int	iVisual;
+	static char	sCustomSwf[128];		// nome do ficheiro SWF personalizado em Data\Interface\ (sem caminho; vazio = usar iVisual)
+	static bool	bBlockTakeAllOverweight;	// bloqueia Pegar Tudo se ultrapassar o limite de peso
+	static bool	bShowPickpocketChance;	// mostra percentagem e cor no pickpocket
+	static bool	bSmartItemColors;		// cores para livros nao lidos / skill books / encantados / missao
+	static int	iALMassHoldMs;			// manter a tecla de loot premida (ms) para apanhar tudo em volta (mesmo em modo passivo)
+	static int	iKhaosFontScale;		// escala da fonte do menu KHA-OS em % (100 a 250)
 	// idioma do MCM: 0 = English, 1 = Portugues
 	static int	iLanguage;
 

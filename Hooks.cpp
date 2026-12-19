@@ -384,12 +384,13 @@ public:
 
 	static void FilterEvents(InputEvent **evn)
 	{
-		static bool s_down[256] = {};				// estado das teclas do teclado (para os modificadores)
 		static bool s_padLB = false, s_padRB = false, s_padLT = false, s_padRT = false;
 		static bool s_consumedKey[512] = {};		// teclas/botoes do rato cujo premir foi consumido
 		static bool s_consumedPad[65536] = {};		// botoes do comando cujo premir foi consumido
+		static bool s_anyConsumed = false;			// evita limpar 64 KB em todos os frames
 		static int s_searchId = -1;					// Procurar premido e consumido (teclado: codigo; comando: 100000 + mascara)
 		static bool s_searchDone = false;			// Procurar ja disparou neste premir
+		static bool s_massDone[2] = { false, false }; // auto-loot em massa ja disparou neste premir (teclado/pad)
 
 		LootMenu *lootMenu = LootMenu::GetSingleton();
 		const bool windowShown = (lootMenu && lootMenu->IsVisible());			// a janela esta no ecra
@@ -403,6 +404,14 @@ public:
 			s_padRB = false;
 			s_padLT = false;
 			s_padRT = false;
+			if (s_anyConsumed)
+			{
+				memset(s_consumedKey, 0, sizeof(s_consumedKey));
+				memset(s_consumedPad, 0, sizeof(s_consumedPad));
+				s_searchId = -1;
+				s_searchDone = false;
+				s_anyConsumed = false;
+			}
 		}
 
 		// teclas e botoes de Ativar e de Empunhar arma do jogo
@@ -445,12 +454,8 @@ public:
 				if (btn->IsDown())
 					g_usingGamepad = isPad;
 
-				// modificadores
-				if (isKeyboard && btn->keyMask < 256)
-				{
-					s_down[btn->keyMask] = !btn->IsUp();
-				}
-				else if (isPad)
+				// modificadores (teclado lido via GetAsyncKeyState em ActiveModifier)
+				if (isPad)
 				{
 					const bool held = !btn->IsUp();
 					if (code == 0x100) s_padLB = held;
@@ -464,6 +469,27 @@ public:
 					Highlight::OnScanKey(btn->IsDown(), btn->IsUp(), btn->timer, visible, false);
 				else if (isPad && Settings::iHLScanPad != 0 && code == (UInt32)Settings::iHLScanPad)
 					Highlight::OnScanKey(btn->IsDown(), btn->IsUp(), btn->timer, visible, true);
+
+				// auto-loot em massa ao segurar a tecla de loot por iALMassHoldMs (funciona mesmo em modo passivo)
+				if (Settings::bAutoLoot && Settings::iALMassHoldMs > 0)
+				{
+					const bool isMassKey = (!isPad && code == (UInt32)Settings::iKeyTake) ||
+						(isPad && Settings::iPadTake != 0 && code == (UInt32)Settings::iPadTake);
+					if (isMassKey)
+					{
+						const int midx = isPad ? 1 : 0;
+						if (btn->IsDown())
+							s_massDone[midx] = false;
+						else if (btn->IsUp())
+							s_massDone[midx] = false;
+						else if (!s_massDone[midx] && !visible && btn->IsPressed() &&
+							btn->timer * 1000.0f >= (float)Settings::iALMassHoldMs)
+						{
+							s_massDone[midx] = true;
+							AutoLoot::RunAllInRadius();
+						}
+					}
+				}
 
 				// apanhar automatico: tecla/botao de ligar-desligar e de manter premido (so observa)
 				if (!isPad)
@@ -521,13 +547,14 @@ public:
 						}
 						else
 						{
-							engage = code == (UInt32)Settings::iEngageKey && ActiveModifier(s_down) == Settings::iEngageMod;
+							engage = code == (UInt32)Settings::iEngageKey && ActiveModifier(nullptr) == Settings::iEngageMod;
 						}
 
 						if (engage)
 						{
 							consume = true;
 							consumedFlag = true;
+							s_anyConsumed = true;
 							lootMenu->Engage();
 						}
 					}
@@ -550,7 +577,7 @@ public:
 						}
 						else
 						{
-							const int modifier = ActiveModifier(s_down);
+							const int modifier = ActiveModifier(nullptr);
 							for (int act = 0; act < kAct_Count; ++act)
 							{
 								if ((UInt32)KeyOf(act) == code && ModOf(act) == modifier)
@@ -565,6 +592,7 @@ public:
 						{
 							consume = true;
 							consumedFlag = true;
+							s_anyConsumed = true;
 
 							if (matched == kAct_Search)
 							{
@@ -588,6 +616,7 @@ public:
 							// o Ativar/Empunhar arma do jogo nao faz nada por conta propria com a janela aberta
 							consume = true;
 							consumedFlag = true;
+							s_anyConsumed = true;
 						}
 					}
 				}
@@ -745,16 +774,10 @@ namespace Hooks
 {
 	void Install()
 	{
-		// input patches
-		if (InputManager::GetSingleton()->IsGamepadEnabled())
-		{
-			FavoritesHandler::InitHook();			// directional pad
-		}
-		else
-		{
-			ThirdPersonStateHandler::InitHook();	// mouse wheel
-			FirstPersonStateHandler::InitHook();	// mouse wheel
-		}
+		// input patches: instala ambos para suportar troca a quente entre comando e teclado/rato
+		FavoritesHandler::InitHook();				// directional pad
+		ThirdPersonStateHandler::InitHook();		// mouse wheel
+		FirstPersonStateHandler::InitHook();		// mouse wheel
 #ifdef USE_JUMP_KEY
 		JumpHandlerEx::InitHook();					// [Space] or (Y)
 #endif

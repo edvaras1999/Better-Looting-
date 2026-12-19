@@ -21,6 +21,12 @@ namespace AutoLoot
 
 	// le BetterLooting_AutoLoot.ini (chamar depois de os dados do jogo carregarem)
 	void Load();
+	// recarrega BetterLooting_AutoLoot.ini em tempo real
+	void Reload();
+	// apanha todos os itens em volta que passem nos filtros (todas as categorias ligadas; usado ao segurar E por 3s)
+	void RunAllInRadius();
+	// verifica se uma referencia passa nas regras de auto-loot (sem verificar categoria)
+	bool MatchesRules(TESObjectREFR *a_ref);
 
 	// chamado a cada lote de eventos de input; trabalha no maximo duas vezes por segundo
 	void Tick();

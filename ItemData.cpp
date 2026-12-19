@@ -230,15 +230,32 @@ ItemData::ItemData(InventoryEntryData *a_pEntry, TESForm *owner) : pEntry(a_pEnt
 }
 
 
-ItemData::ItemData(const ItemData &rhs) : pEntry(rhs.pEntry), type(rhs.type), priority(rhs.priority), name(rhs.name),
-	isStolen(rhs.isStolen), isEnchanted(rhs.isEnchanted), isQuestItem(rhs.isQuestItem)
-{
-}
-
-ItemData::ItemData(ItemData &&rhs) : pEntry(rhs.pEntry), type(rhs.type), priority(rhs.priority), name(rhs.name),
+ItemData::ItemData(ItemData &&rhs) noexcept : pEntry(rhs.pEntry), type(rhs.type), priority(rhs.priority), name(rhs.name),
 	isStolen(rhs.isStolen), isEnchanted(rhs.isEnchanted), isQuestItem(rhs.isQuestItem)
 {
 	rhs.pEntry = nullptr;
+	rhs.name = "";
+}
+
+
+ItemData & ItemData::operator=(ItemData &&rhs) noexcept
+{
+	if (this != &rhs)
+	{
+		if (pEntry)
+			delete pEntry;
+		pEntry = rhs.pEntry;
+		type = rhs.type;
+		priority = rhs.priority;
+		name = rhs.name;
+		isStolen = rhs.isStolen;
+		isEnchanted = rhs.isEnchanted;
+		isQuestItem = rhs.isQuestItem;
+
+		rhs.pEntry = nullptr;
+		rhs.name = "";
+	}
+	return *this;
 }
 
 

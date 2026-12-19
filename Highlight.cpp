@@ -54,7 +54,9 @@ namespace
 	UInt32			g_slot = 0;
 	bool			g_playFailed = false;
 
-	std::set<UInt32>	g_searched;		// cadaveres ja revistados (so nesta sessao)
+	const size_t			kMaxSearched = 4096;
+	std::set<UInt32>		g_searched;		// cadaveres ja revistados (guardado no co-save)
+	std::vector<UInt32>		g_searchedOrder;	// ordem FIFO para limitar crescimento em saves longos
 	UInt32				g_scanSlot = 0;
 
 	typedef _NativeFunction<TESEffectShader, void, TESObjectREFR *, float> PlayNative;
@@ -665,6 +667,7 @@ namespace
 	void OnSerializationRevert(SKSESerializationInterface *)
 	{
 		g_searched.clear();
+		g_searchedOrder.clear();
 	}
 
 	void OnSerializationSave(SKSESerializationInterface *a_intfc)
@@ -681,6 +684,7 @@ namespace
 	void OnSerializationLoad(SKSESerializationInterface *a_intfc)
 	{
 		g_searched.clear();
+		g_searchedOrder.clear();
 
 		UInt32 type = 0, version = 0, length = 0;
 		while (a_intfc->GetNextRecordInfo(&type, &version, &length))
@@ -699,8 +703,11 @@ namespace
 					break;
 
 				UInt32 resolved = 0;
-				if (a_intfc->ResolveFormId(id, &resolved))
-					g_searched.insert(resolved);
+				if (a_intfc->ResolveFormId(id, &resolved) && LookupFormByID(resolved))
+				{
+					if (g_searched.insert(resolved).second)
+						g_searchedOrder.push_back(resolved);
+				}
 			}
 		}
 
@@ -738,5 +745,15 @@ void Highlight::Glow(TESObjectREFR *a_ref, int a_color, float a_seconds)
 void Highlight::MarkSearched(TESObjectREFR *a_ref)
 {
 	if (a_ref && a_ref->formType == FormType::Character)
-		g_searched.insert(a_ref->formID);
+	{
+		if (g_searched.insert(a_ref->formID).second)
+		{
+			g_searchedOrder.push_back(a_ref->formID);
+			while (g_searchedOrder.size() > kMaxSearched)
+			{
+				g_searched.erase(g_searchedOrder.front());
+				g_searchedOrder.erase(g_searchedOrder.begin());
+			}
+		}
+	}
 }

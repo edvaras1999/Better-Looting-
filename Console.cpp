@@ -1,6 +1,7 @@
 #include "Console.h"
 #include "LootMenu.h"
 #include "Settings.h"
+#include "AutoLoot.h"
 #include <SKSE/CommandTable.h>
 #include <SKSE/PluginAPI.h>
 #include <SKSE/DebugLog.h>
@@ -69,6 +70,16 @@ static bool Cmd_SetQuickLootVariable_Execute(const SCRIPT_PARAMETER *paramInfo, 
 
 		}
 	}
+	return true;
+}
+
+
+static bool Cmd_ReloadAutoLoot_Execute(const SCRIPT_PARAMETER *paramInfo, CommandInfo::ScriptData *scriptData, TESObjectREFR *thisObj, TESObjectREFR *containingObj, Script *scriptObj, ScriptLocals *locals, double &result, UInt32 &opcodeOffsetPtr)
+{
+	AutoLoot::Reload();
+	ConsoleManager *console = ConsoleManager::GetSingleton();
+	if (console && ConsoleManager::IsConsoleMode())
+		console->Print("> BetterLooting_AutoLoot.ini reloaded.");
 	return true;
 }
 
@@ -147,6 +158,20 @@ namespace ConsoleCommand
 			info->isRefRequired = false;
 			info->SetParameters(params);
 			info->execute = &Cmd_SetQuickLootVariable_Execute;
+			info->eval = nullptr;
+
+			DebugLog(info);
+		}
+
+		info = CommandInfo::Create();
+		if (info)
+		{
+			info->longName = "ReloadAutoLoot";
+			info->shortName = "reloadal";
+			info->helpText = "";
+			info->isRefRequired = false;
+			info->SetParameters();
+			info->execute = &Cmd_ReloadAutoLoot_Execute;
 			info->eval = nullptr;
 
 			DebugLog(info);

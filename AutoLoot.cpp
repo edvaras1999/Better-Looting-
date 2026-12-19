@@ -93,9 +93,9 @@ namespace
 
 	bool						g_toggled = false;
 	DWORD						g_toggleUntil = 0;			// 0 = ate carregar outra vez
-	DWORD						g_ignoreUntil = 0;			// o que nos proprios apanhamos nao dispara outra rajada
+	std::map<UInt32, DWORD>		g_ignoredForms;				// formIDs que nos proprios ativamos ha pouco
 	DWORD						g_pendingAt = 0;			// 0 = nada por fazer; senao, momento em que a rajada pode correr
-	int							g_pendingType = -1;
+	std::set<int>				g_pendingTypes;				// fila de categorias pendentes (nao perde apanhos rapidos)
 	void						RegisterPickupSink();
 	std::map<UInt32, int>		g_typeCache;				// tipo de cada formulario base (a classificacao nao se repete)
 	double						g_timeSum = 0.0;
@@ -173,6 +173,14 @@ namespace
 		return s.compare(0, strlen(prefix), prefix) == 0;
 	}
 
+	std::string StripInlineComment(const std::string &s)
+	{
+		size_t p = s.find(';');
+		size_t h = s.find('#');
+		size_t cut = std::min(p, h);
+		return (cut == std::string::npos) ? s : s.substr(0, cut);
+	}
+
 	bool ParseNameFilter(const std::string &line, NameFilter &out)
 	{
 		std::string t = Lower(Trim(line));
@@ -237,8 +245,10 @@ namespace
 		return out != 0;
 	}
 
-	void AddListEntry(const std::string &section, const std::string &line)
+	void AddListEntry(const std::string &section, const std::string &rawLine)
 	{
+		const std::string line = Trim(StripInlineComment(rawLine));
+		if (line.empty()) return;
 		NameFilter filter;
 		UInt32 form = 0;
 
@@ -411,6 +421,13 @@ namespace
 	// a classificacao e a mesma para todas as referencias do mesmo formulario base: guarda-se
 	int ClassifyCached(TESObjectREFR *ref)
 	{
+		const FormType ft = ref->baseForm->formType;
+		if (ft == FormType::Activator || ft == FormType::Container)
+		{
+			const char *raw = ref->GetReferenceName();
+			return ClassifyRef(ref, Lower(raw ? raw : ""));
+		}
+
 		const UInt32 baseId = ref->baseForm->formID;
 		std::map<UInt32, int>::iterator it = g_typeCache.find(baseId);
 		if (it != g_typeCache.end())
@@ -590,7 +607,7 @@ namespace
 				continue;
 
 			Hit hit = { nullptr, d2, -1 };
-			if (Evaluate(ref, hit) && hit.type == a_type)
+			if (Evaluate(ref, hit) && (a_type < 0 || hit.type == a_type))
 			{
 				hit.dist2 = d2;
 				out.push_back(hit);
@@ -654,8 +671,14 @@ namespace
 
 		const DWORD now = GetTickCount();
 
-		// o que apanhamos agora nao dispara outra rajada
-		g_ignoreUntil = now + 2000;
+		// limpa entradas antigas de referencias ignoradas
+		for (std::map<UInt32, DWORD>::iterator it = g_ignoredForms.begin(); it != g_ignoredForms.end();)
+		{
+			if ((int)(now - it->second) >= 0)
+				g_ignoredForms.erase(it++);
+			else
+				++it;
+		}
 
 		int picked = 0;
 		for (size_t i = 0; i < hits.size() && picked < Settings::iALMaxPerTick; ++i)
@@ -667,8 +690,10 @@ namespace
 				continue;		// tentou ha pouco: nao repetir
 
 			g_attempts[hit.ref->formID] = now;
+			g_ignoredForms[hit.ref->baseForm->formID] = now + 2000;
 			const bool result = ActivateRef(hit.ref);
-			++picked;
+			if (result)
+				++picked;
 
 			if (Settings::bHLDebug)
 			{
@@ -725,6 +750,9 @@ namespace
 			g_extraGlow[e] = 1;
 
 		g_typeCache.clear();
+		g_pendingTypes.clear();
+		g_pendingAt = 0;
+		g_ignoredForms.clear();
 		g_toggled = false;
 		g_toggleUntil = 0;
 
@@ -890,7 +918,8 @@ namespace
 			return;
 
 		const DWORD now = GetTickCount();
-		if ((int)(now - g_ignoreUntil) < 0)
+		std::map<UInt32, DWORD>::iterator ign = g_ignoredForms.find(a_itemFormId);
+		if (ign != g_ignoredForms.end() && (int)(now - ign->second) < 0)
 			return;		// foi uma apanha nossa
 
 		const bool armed = Settings::bALAlways || ToggleOn(now) || g_holdReady[0] || g_holdReady[1];
@@ -902,8 +931,9 @@ namespace
 			return;
 
 		// a rajada corre mais tarde (no proximo lote de input): nunca dentro do evento de troca de inventario
-		g_pendingType = type;
-		g_pendingAt = now + 40;
+		g_pendingTypes.insert(type);
+		if (g_pendingAt == 0)
+			g_pendingAt = now + 40;
 
 		if (Settings::bHLDebug)
 			_MESSAGE("AutoLoot: apanhaste o item %08X (categoria %d): vou apanhar o resto dessa categoria em volta", a_itemFormId, type);
@@ -947,15 +977,22 @@ void AutoLoot::Tick()
 	if ((int)(now - g_pendingAt) < 0)
 		return;
 
-	const int type = g_pendingType;
-	g_pendingAt = 0;
-	g_pendingType = -1;
+	if (g_pendingTypes.empty())
+	{
+		g_pendingAt = 0;
+		return;
+	}
 
-	if (!Settings::bAutoLoot || type < 0)
+	std::set<int> batch;
+	batch.swap(g_pendingTypes);
+	g_pendingAt = 0;
+
+	if (!Settings::bAutoLoot)
 		return;
 
 	const double t0 = NowMs();
-	RunBurst(type);
+	for (int type : batch)
+		RunBurst(type);
 	const double dt = NowMs() - t0;
 
 	if (Settings::bHLDebug)
@@ -1145,4 +1182,32 @@ bool AutoLoot::SetRule(const char *a_section, const char *a_key, int a_value, bo
 		_MESSAGE("AVISO: nao consegui gravar %s/%s no ficheiro de regras (erro %lu)", sectionName.c_str(), a_key, GetLastError());
 
 	return true;
+}
+
+
+void AutoLoot::Reload()
+{
+	Load();
+	Notify((Settings::iLanguage == 1) ? "Regras de auto-loot recarregadas." : "Auto-loot rules reloaded.");
+}
+
+
+void AutoLoot::RunAllInRadius()
+{
+	if (!Settings::bAutoLoot)
+		return;
+
+	const double t0 = NowMs();
+	RunBurst(-1);
+	const double dt = NowMs() - t0;
+
+	if (Settings::bHLDebug)
+		_MESSAGE("AutoLoot: rajada total (manter tecla) em %.3f ms", dt);
+}
+
+
+bool AutoLoot::MatchesRules(TESObjectREFR *a_ref)
+{
+	Hit hit = { nullptr, 0.0f, -1 };
+	return Evaluate(a_ref, hit);
 }

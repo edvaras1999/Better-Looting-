@@ -346,6 +346,28 @@ namespace
 		Toggle("bShowWeight");
 		Toggle("bShowValuePerWeight");
 		Toggle("bShowItemIcons");
+
+		ImGui::SeparatorText(L("v0.19 Options & Readability", "Opcoes v0.19 e Legibilidade"));
+		{
+			bool v = GetI("bShowPickpocketChance") != 0;
+			if (ImGui::Checkbox(L("Show pickpocket chance (%) and colors", "Mostrar chance de pickpocket (%) e cores"), &v))
+				SetI("bShowPickpocketChance", v ? 1 : 0, true);
+			v = GetI("bSmartItemColors") != 0;
+			if (ImGui::Checkbox(L("Smart item colors (books, enchanted, quest)", "Cores inteligentes (livros, encantados, missao)"), &v))
+				SetI("bSmartItemColors", v ? 1 : 0, true);
+			v = GetI("bBlockTakeAllOverweight") != 0;
+			if (ImGui::Checkbox(L("Block Take All when overweight", "Bloquear Pegar Tudo ao exceder peso"), &v))
+				SetI("bBlockTakeAllOverweight", v ? 1 : 0, true);
+			int fs = GetI("iKhaosFontScale");
+			if (ImGui::SliderInt(L("KHA-OS font scale (%)", "Escala da fonte KHA-OS (%)"), &fs, 100, 250, "%d%%", ImGuiSliderFlags_NoInput))
+			{
+				SetI("iKhaosFontScale", fs, false);
+				s_themeGeneration = 0xFFFFFFFF;
+			}
+			if (ImGui::IsItemDeactivatedAfterEdit())
+				SetI("iKhaosFontScale", GetI("iKhaosFontScale"), true);
+			ImGui::TextDisabled("%s", L("Custom SWF skin: edit sCustomSwf in BetterLooting.ini.", "SWF personalizado: edita sCustomSwf em BetterLooting.ini."));
+		}
 	}
 
 	void PageControls()
@@ -431,6 +453,15 @@ namespace
 		Slider("iALPickupRadius");
 		Slider("iALMaxPerTick");
 		Slider("iALTimedMinutes");
+		{
+			int mh = GetI("iALMassHoldMs");
+			if (ImGui::SliderInt(L("Hold loot key for mass auto-loot (ms, 0=off)", "Segurar tecla de loot para auto-loot total (ms, 0=off)"), &mh, 0, 10000, "%d ms", ImGuiSliderFlags_NoInput))
+				SetI("iALMassHoldMs", mh, false);
+			if (ImGui::IsItemDeactivatedAfterEdit())
+				SetI("iALMassHoldMs", GetI("iALMassHoldMs"), true);
+			if (ImGui::Button(L("Reload BetterLooting_AutoLoot.ini", "Recarregar BetterLooting_AutoLoot.ini")))
+				AutoLoot::Reload();
+		}
 
 		ImGui::SeparatorText(L("Rules by group", "Regras por grupo"));
 		static const int first[] = { 0, 5, 10, 15, 19, 26 };
@@ -502,7 +533,7 @@ namespace
 
 	void DrawWindow(bool *open)
 	{
-		ImGui::SetNextWindowSize(ImVec2(700.0f, 560.0f), ImGuiCond_FirstUseEver);
+		ImGui::SetNextWindowSize(ImVec2(820.0f, 640.0f), ImGuiCond_FirstUseEver);
 		ImGui::SetNextWindowPos(ImVec2(80.0f, 80.0f), ImGuiCond_FirstUseEver);
 		if (ImGui::Begin("Better Looting", open))
 		{
@@ -584,9 +615,10 @@ namespace
 		style.GrabMinSize = theme.grabMinSize;
 		style.GrabRounding = theme.grabRounding;
 		style.TabRounding = theme.tabRounding;
-		const float scale = (theme.uiScale >= 0.5f && theme.uiScale <= 4.0f) ? theme.uiScale : 1.0f;
-		style.ScaleAllSizes(scale);
-		style.FontScaleMain = scale;
+		const float hubScale = (theme.uiScale >= 0.5f && theme.uiScale <= 4.0f) ? theme.uiScale : 1.0f;
+		const float userFontScale = (float)Settings::iKhaosFontScale * 0.01f;
+		style.ScaleAllSizes(hubScale);
+		style.FontScaleMain = hubScale * (userFontScale >= 1.0f ? userFontScale : 1.0f);
 		s_themeGeneration = now;
 	}
 
@@ -607,7 +639,29 @@ namespace
 		io.IniFilename = 0;
 		io.LogFilename = 0;
 		io.ConfigFlags |= ImGuiConfigFlags_NoMouseCursorChange;
+
+		// fonte maior e mais nitida para 1080p/1440p (Windows Segoe UI -> Arial -> default ImGui)
+		const char *fontPaths[] = {
+			"C:\\Windows\\Fonts\\segoeui.ttf",
+			"C:\\Windows\\Fonts\\arial.ttf"
+		};
+		bool loadedTtf = false;
+		for (int i = 0; i < 2; ++i)
+		{
+			if (GetFileAttributesA(fontPaths[i]) != INVALID_FILE_ATTRIBUTES)
+			{
+				if (io.Fonts->AddFontFromFileTTF(fontPaths[i], 18.0f, nullptr, io.Fonts->GetGlyphRangesDefault()))
+				{
+					loadedTtf = true;
+					break;
+				}
+			}
+		}
+		if (!loadedTtf)
+			io.Fonts->AddFontDefault();
+
 		ImGui::StyleColorsDark();
+		ImGui::GetStyle().FontScaleMain = (float)Settings::iKhaosFontScale * 0.01f;
 		return true;
 	}
 

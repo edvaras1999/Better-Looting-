@@ -116,6 +116,12 @@ int		Settings::iPadEngageMod = 0x100;		// LB
 int		Settings::iControlsView = 0;
 int		Settings::iHLCorpseGlow = 4;
 int		Settings::iVisual = 0;			// Redesigned
+char	Settings::sCustomSwf[128] = "";
+bool	Settings::bBlockTakeAllOverweight = false;
+bool	Settings::bShowPickpocketChance = true;
+bool	Settings::bSmartItemColors = true;
+int		Settings::iALMassHoldMs = 3000;
+int		Settings::iKhaosFontScale = 135;
 int		Settings::iLanguage = 0;		// English
 
 namespace
@@ -238,6 +244,11 @@ namespace
 		{ "iControlsView",			&Settings::iControlsView,			false,	0, 0, 2 },
 		{ "iHLCorpseGlow",			&Settings::iHLCorpseGlow,			false,	4, 0, 6 },
 		{ "iVisual",				&Settings::iVisual,					false,	0,		0,		1 },
+		{ "bBlockTakeAllOverweight",&Settings::bBlockTakeAllOverweight,	true,	0,		0,		1 },
+		{ "bShowPickpocketChance",	&Settings::bShowPickpocketChance,		true,	1,		0,		1 },
+		{ "bSmartItemColors",		&Settings::bSmartItemColors,			true,	1,		0,		1 },
+		{ "iALMassHoldMs",			&Settings::iALMassHoldMs,				false,	3000,	0,		10000 },
+		{ "iKhaosFontScale",		&Settings::iKhaosFontScale,			false,	135,	100,	250 },
 		{ "iLanguage",				&Settings::iLanguage,				false,	0,		0,		1 },
 	};
 
@@ -388,5 +399,7 @@ void Settings::Load()
 			Write(e, e.def);
 		_MESSAGE("  %s = %d", e.name, Read(e));
 	}
+	GetPrivateProfileStringA(kSection, "sCustomSwf", "", Settings::sCustomSwf, sizeof(Settings::sCustomSwf), path);
+	_MESSAGE("  sCustomSwf = %s", Settings::sCustomSwf);
 	_MESSAGE("");
 }

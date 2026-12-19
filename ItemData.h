@@ -136,38 +136,15 @@ struct ItemData
 
 	// constractors
 	ItemData(InventoryEntryData *a_pEntry, TESForm *owner);
-	ItemData(const ItemData &rhs);
-	ItemData(ItemData &&rhs);
+	ItemData(const ItemData &rhs) = delete;
+	ItemData(ItemData &&rhs) noexcept;
 
 	// destractor
 	~ItemData();
 	
-	ItemData & operator=(const ItemData &rhs)
-	{
-		pEntry = rhs.pEntry;
-		type = rhs.type;
-		priority = rhs.priority;
-		name = rhs.name;
-		isStolen = rhs.isStolen;
-		isEnchanted = rhs.isEnchanted;
-		isQuestItem = rhs.isQuestItem;
-		return *this;
-	}
+	ItemData & operator=(const ItemData &rhs) = delete;
 
-	ItemData & operator=(ItemData &&rhs)
-	{
-		pEntry = rhs.pEntry;
-		type = rhs.type;
-		priority = rhs.priority;
-		name = name;
-		isStolen = rhs.isStolen;
-		isEnchanted = rhs.isEnchanted;
-		isQuestItem = rhs.isQuestItem;
-
-		rhs.pEntry = nullptr;
-
-		return *this;
-	}
+	ItemData & operator=(ItemData &&rhs) noexcept;
 
 
 	Type GetType() const

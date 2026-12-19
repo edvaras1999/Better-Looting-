@@ -160,8 +160,21 @@ public:
 LootMenu::LootMenu() : m_targetRef(nullptr), m_containerRef(nullptr), m_owner(nullptr), m_items(), m_selectedIndex(-1),
 	m_bNowTaking(false), m_bOpenAnim(false), m_bUpdateRequest(false), m_bDisabled(false), m_mcRoot(nullptr), m_visual(Settings::iVisual)
 {
-	// visual 0 = Redesigned (padrao), 1 = QuickLootIE original
+	// visual 0 = Redesigned (padrao), 1 = QuickLootIE original; sCustomSwf permite outros SWFs
+	std::string customName;
 	const char *swfPath = (m_visual == 1) ? "LootMenuIE" : "LootMenuRedesigned";
+	if (Settings::sCustomSwf[0])
+	{
+		customName = Settings::sCustomSwf;
+		// remove extensao .swf se o utilizador a escreveu
+		if (customName.size() > 4 && _stricmp(customName.c_str() + customName.size() - 4, ".swf") == 0)
+			customName.resize(customName.size() - 4);
+		std::string fullPath = "Data\\Interface\\" + customName + ".swf";
+		if (GetFileAttributesA(fullPath.c_str()) != INVALID_FILE_ATTRIBUTES)
+			swfPath = customName.c_str();
+		else
+			_MESSAGE("AVISO: sCustomSwf '%s' nao encontrado; a usar '%s'", fullPath.c_str(), swfPath);
+	}
 
 	_MESSAGE("LootMenu::LootMenu()");
 
@@ -515,7 +528,7 @@ EventResult LootMenu::ReceiveEvent(MenuOpenCloseEvent *evn, BSTEventSource<MenuO
 			{
 				view->SetVisible(true);
 
-				if (m_bUpdateRequest)
+				if (m_bUpdateRequest && m_containerRef)
 				{
 					_MESSAGE("UPDATING CONTAINER");
 					_MESSAGE("    %p %s", m_containerRef->formID, m_containerRef->GetReferenceName());
@@ -627,6 +640,8 @@ bool LootMenu::CanOpen(TESObjectREFR *a_ref)
 	else if (baseForm->Is(FormType::NPC))
 	{
 		if (a_ref->IsDead(true))
+			containerRef = a_ref;
+		else if (!Settings::bDisablePickpocketing && g_thePlayer->IsSneaking())
 			containerRef = a_ref;
 	}
 	if (!containerRef)
@@ -905,9 +920,9 @@ void LootMenu::Update()
 	BSTHashMap<TESForm *, SInt32> itemMap;
 
 	TESContainer *container = m_containerRef->GetContainer();
-	TESContainer::Entry *entry;
+	TESContainer::Entry *entry = nullptr;
 	UInt32 index = 0;
-	while (container->GetContainerItemAt(index++, entry))
+	while (container && container->GetContainerItemAt(index++, entry))
 	{
 		if (!entry)
 			continue;
@@ -1146,7 +1161,7 @@ void LootMenu::TakeItem(bool a_all, bool a_single)
 		{
 			g_thePlayer->PlayPickupEvent(item->baseForm, m_owner, m_containerRef, 5);
 
-			if (m_containerRef->IsOffLimits())
+			if (it->IsStolen() || m_containerRef->IsOffLimits())
 				lootMode = TESObjectREFR::kRemoveType_Steal;		// steal
 			
 			if (!m_bOpenAnim)
@@ -1182,7 +1197,7 @@ void LootMenu::TakeItem(bool a_all, bool a_single)
 		}
 		else
 		{
-			if (m_containerRef->IsOffLimits())
+			if (it->IsStolen() || m_containerRef->IsOffLimits())
 			{
 				_MESSAGE("SEND STEAL ALERM");
 				UInt32 totalValue = item->GetValue() * numItems;
@@ -1266,6 +1281,22 @@ void LootMenu::TakeAllItems()
 	if (!IsOpen())
 		return;
 
+	if (Settings::bBlockTakeAllOverweight && g_thePlayer)
+	{
+		double addWeight = 0.0;
+		for (const ItemData &d : m_items)
+			addWeight += d.GetWeight() * (double)d.GetCount();
+		const double curW = (double)g_thePlayer->GetCurrent(EffectSetting::Properties::kActorValue_InventoryWeight);
+		const double maxW = (double)g_thePlayer->GetCurrent(EffectSetting::Properties::kActorValue_CarryWeight);
+		if (curW + addWeight > maxW)
+		{
+			typedef void(*FnDebug_Notification)(const char *, bool, bool);
+			const FnDebug_Notification notify = (FnDebug_Notification)0x008997A0;
+			notify((Settings::iLanguage == 1) ? "Demasiado peso para pegar tudo." : "Too heavy to take all.", false, true);
+			return;
+		}
+	}
+
 	// cada TakeItem retira o primeiro item da lista; o limite evita ciclos infinitos
 	size_t remaining = m_items.size();
 	while (remaining-- > 0 && !m_items.empty() && IsOpen())
@@ -1281,7 +1312,7 @@ void LootMenu::Clear()
 	if (m_containerRef)
 	{
 		MenuManager *mm = MenuManager::GetSingleton();
-		mm->BSTEventSource<MenuOpenCloseEvent>::AddEventSink(this);
+		mm->BSTEventSource<MenuOpenCloseEvent>::RemoveEventSink(this);
 		g_containerChangedEventSource.RemoveEventSink(this);
 	}
 
@@ -1405,7 +1436,7 @@ void LootMenu::InvokeScaleform_Open()
 	// fecha automaticamente quando fica vazio
 	if (m_items.empty() && Settings::bCloseIfEmpty)
 	{
-		g_thePlayer->OnCrosshairRefChanged();
+		Close();
 		return;
 	}
 
@@ -1494,15 +1525,15 @@ void LootMenu::UI_Init(GFxMovieView *a_view)
 	GFxValue lootMenuObj;
 	if (!a_view->GetVariable(&lootMenuObj, kSwfRoot) || !lootMenuObj.IsObject())
 	{
-		_MESSAGE("ERRO: _root.lootMenu nao existe em LootMenuIE.swf (SWF incompativel?)");
+		_MESSAGE("ERRO: _root.lootMenu nao existe no SWF carregado (SWF incompativel?)");
 		return;
 	}
 
 	GFxValue version;
 	if (a_view->Invoke("_root.lootMenu.getVersion", &version, nullptr, 0) && version.IsNumber())
-		_MESSAGE("LootMenuIE.swf: nivel de funcoes = %d", (int)version.GetNumber());
+		_MESSAGE("SWF: nivel de funcoes = %d", (int)version.GetNumber());
 	else
-		_MESSAGE("AVISO: LootMenuIE.swf nao respondeu a getVersion()");
+		_MESSAGE("AVISO: o SWF nao respondeu a getVersion()");
 
 	// definicoes da janela (BetterLooting.ini)
 	double scale = 1.0;
@@ -1584,12 +1615,20 @@ void LootMenu::UI_Open(GFxMovieView *a_view)
 	if (!m_targetRef || !m_containerRef)
 		return;
 
-	// titulo
-	GFxValue title;
-	SetGFxString(a_view, title, m_targetRef->GetReferenceName());
-	a_view->SetVariable("_root.lootMenu.title.text", title);
+	// titulo (mostra indicador discreto no modo passivo)
+	{
+		const char *rawTitle = m_targetRef->GetReferenceName();
+		std::string fullTitle;
+		if (Settings::iLootMode == 1 && !m_engaged)
+			fullTitle = (Settings::iLanguage == 1) ? "[Passivo] " : "[Passive] ";
+		fullTitle += (rawTitle ? rawTitle : "");
 
-	// peso transportado / capacidade de carga do jogador
+		GFxValue title;
+		SetGFxString(a_view, title, fullTitle.c_str());
+		a_view->SetVariable("_root.lootMenu.title.text", title);
+	}
+
+	// peso transportado / capacidade de carga do jogador (com cor de alerta de sobrecarga)
 	{
 		char weightText[48];
 		const int current = (int)g_thePlayer->GetCurrent(EffectSetting::Properties::kActorValue_InventoryWeight);
@@ -1600,6 +1639,14 @@ void LootMenu::UI_Open(GFxMovieView *a_view)
 		SetGFxString(a_view, weightValue, weightText);
 		a_view->SetVariable("_root.lootMenu.weight.text", weightValue);
 
+		double wColor = (double)0xFFFFFF;
+		if (current > limit)
+			wColor = (double)0xFF4444;
+		else if (limit > 0 && current * 10 >= limit * 9)
+			wColor = (double)0xFFAA33;
+		GFxValue weightColor(wColor);
+		a_view->SetVariable("_root.lootMenu.weight.textColor", weightColor);
+
 		GFxValue weightVisible(true);
 		a_view->SetVariable("_root.lootMenu.weight._visible", weightVisible);
 	}
@@ -1608,16 +1655,56 @@ void LootMenu::UI_Open(GFxMovieView *a_view)
 	GFxValue items;
 	a_view->CreateArray(&items);
 
+	const bool isPickpocket = m_containerRef->Is(FormType::Character) && !m_containerRef->IsDead(true);
+	const float ppSkill = isPickpocket ? g_thePlayer->GetCurrent(EffectSetting::Properties::kActorValue_Pickpocket) : 0.0f;
+
 	for (ItemData &itemData : m_items)
 	{
+		TESForm *form = itemData.pEntry->baseForm;
+		double rowColor = (double)0xFFFFFF;
+		std::string displayStr = itemData.GetName() ? itemData.GetName() : "";
+
+		if (isPickpocket && Settings::bShowPickpocketChance)
+		{
+			// estimativa inspirada na formula base do Skyrim LE (0..90%)
+			const double val = (double)itemData.GetValue();
+			const double wt = itemData.GetWeight();
+			double chance = 50.0 + (double)ppSkill * 0.6 - (val * 0.12 + wt * 2.5);
+			if (chance < 0.0) chance = 0.0;
+			if (chance > 90.0) chance = 90.0;
+			const int pct = (int)(chance + 0.5);
+
+			char pctBuf[16];
+			sprintf_s(pctBuf, " (%d%%)", pct);
+			displayStr += pctBuf;
+
+			if (pct >= 75) rowColor = (double)0x66FF66;       // verde
+			else if (pct >= 50) rowColor = (double)0xFFD700;  // amarelo
+			else if (pct >= 25) rowColor = (double)0xFF9933;  // laranja
+			else rowColor = (double)0xFF4444;                 // vermelho
+		}
+		else if (Settings::bSmartItemColors)
+		{
+			if (itemData.IsQuestItem())
+				rowColor = (double)0xFFD700;                  // dourado: missao
+			else if (form->Is(FormType::Book))
+			{
+				TESObjectBOOK *book = static_cast<TESObjectBOOK*>(form);
+				if (!book->IsRead())
+					rowColor = (book->data.flags & TESObjectBOOK::Data::kType_Skill) ? (double)0x44EEFF : (double)0x88CCFF;
+			}
+			else if ((form->IsArmor() || form->IsWeapon()) && itemData.IsEnchanted())
+				rowColor = (double)0xCC99FF;                  // lilas: encantado
+		}
+
 		GFxValue name;
-		SetGFxString(a_view, name, itemData.GetName());
+		SetGFxString(a_view, name, displayStr.c_str());
 		GFxValue count = (double)itemData.GetCount();
 		GFxValue value = (double)itemData.GetValue();
 		GFxValue weight = itemData.GetWeight();
 		GFxValue stolen = itemData.IsStolen();
 		GFxValue iconLabel = itemData.GetIcon();
-		GFxValue white = (double)0xFFFFFF;
+		GFxValue colorVal = rowColor;
 		GFxValue processed = true;
 
 		GFxValue item;
@@ -1630,11 +1717,9 @@ void LootMenu::UI_Open(GFxMovieView *a_view)
 		item.SetMember("stolen", stolen);
 		item.SetMember("isStolen", stolen);
 		item.SetMember("iconLabel", iconLabel);
-		item.SetMember("iconColor", white);
-		item.SetMember("textColor", white);
+		item.SetMember("iconColor", colorVal);
+		item.SetMember("textColor", colorVal);
 		item.SetMember("skyui_itemDataProcessed", processed);
-
-		TESForm *form = itemData.pEntry->baseForm;
 		if (form->Is(FormType::Book))
 		{
 			TESObjectBOOK *book = static_cast<TESObjectBOOK*>(form);
@@ -1730,9 +1815,12 @@ void LootMenu::UI_ButtonBar(GFxMovieView *a_view)
 		return;
 	}
 
-		static char *sSteal = g_gameSettingCollection->Get("sSteal")->data.s;
-	static char *sTake = g_gameSettingCollection->Get("sTake")->data.s;
-	static char *sSearch = g_gameSettingCollection->Get("sSearch")->data.s;
+	Setting *stealSetting = g_gameSettingCollection->Get("sSteal");
+	const char *sSteal = (stealSetting && stealSetting->data.s) ? stealSetting->data.s : "Steal";
+	Setting *takeSetting = g_gameSettingCollection->Get("sTake");
+	const char *sTake = (takeSetting && takeSetting->data.s) ? takeSetting->data.s : "Take";
+	Setting *searchSetting = g_gameSettingCollection->Get("sSearch");
+	const char *sSearch = (searchSetting && searchSetting->data.s) ? searchSetting->data.s : "Search";
 	Setting *takeAllSetting = g_gameSettingCollection->Get("sTakeAll");
 	const char *sTakeAll = (takeAllSetting && takeAllSetting->data.s) ? takeAllSetting->data.s : "Take All";
 	const char *sUse = (Settings::iLanguage == 1) ? "Usar" : "Use";
