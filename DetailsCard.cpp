@@ -307,7 +307,7 @@ namespace
 					}
 				}
 			}
-			else if (form->Is(FormType::AlchemyItem))
+			else if (form->Is(FormType::Potion))
 			{
 				c.panelType = 3;
 				AlchemyItem *alch = static_cast<AlchemyItem *>(form);
@@ -401,7 +401,7 @@ namespace
 			c.description = LimitLines(c.description, c.maxRows);
 	}
 
-	class DetailsUITask : public UIDelegate_v1
+	class DetailsUITask : public UIDelegate
 	{
 	public:
 		virtual void Run() override
@@ -460,17 +460,16 @@ namespace
 	{
 		if (!form)
 			return false;
-		const UInt8 ft = form->GetFormType();
-		return ft == FormType::Weapon ||
-			ft == FormType::Armor ||
-			ft == FormType::Book ||
-			ft == FormType::AlchemyItem ||
-			ft == FormType::Ingredient ||
-			ft == FormType::ScrollItem ||
-			ft == FormType::SoulGem ||
-			ft == FormType::Ammo ||
-			ft == FormType::Key ||
-			ft == FormType::Misc;
+		return form->Is(FormType::Weapon) ||
+			form->Is(FormType::Armor) ||
+			form->Is(FormType::Book) ||
+			form->Is(FormType::Potion) ||
+			form->Is(FormType::Ingredient) ||
+			form->Is(FormType::ScrollItem) ||
+			form->Is(FormType::SoulGem) ||
+			form->Is(FormType::Ammo) ||
+			form->Is(FormType::Key) ||
+			form->Is(FormType::Misc);
 	}
 }
 

@@ -10,7 +10,7 @@
     <ProjectGuid>{A7E3C9B2-4F81-4B6A-9E20-5C8D3F1A7B42}</ProjectGuid>
     <Keyword>Win32Proj</Keyword>
     <RootNamespace>CompareEquipmentLE</RootNamespace>
-    <WindowsTargetPlatformVersion>8.1</WindowsTargetPlatformVersion>
+    <WindowsTargetPlatformVersion>10.0</WindowsTargetPlatformVersion>
   </PropertyGroup>
   <Import Project="$(VCTargetsPath)\Microsoft.Cpp.Default.props" />
   <PropertyGroup Condition="'$(Configuration)|$(Platform)'=='Release|Win32'" Label="Configuration">

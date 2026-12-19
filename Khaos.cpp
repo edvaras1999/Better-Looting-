@@ -134,6 +134,15 @@ namespace
 			SetI(key, v ? 1 : 0, true);
 	}
 
+	void Toggle(const char *label, const char *key)
+	{
+		bool v = GetI(key) != 0;
+		char id[192];
+		MakeId(id, sizeof(id), label, key);
+		if (ImGui::Checkbox(id, &v))
+			SetI(key, v ? 1 : 0, true);
+	}
+
 	void Slider(const char *key)
 	{
 		const SliderDef *d = FindSlider(key);
