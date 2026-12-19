@@ -26,7 +26,7 @@ jobs:
             'Papyrus.cpp' = 'betterlooting'; 'Papyrus.h' = 'betterlooting'
             'Highlight.cpp' = 'betterlooting'; 'Highlight.h' = 'betterlooting'
             'AutoLoot.cpp' = 'betterlooting'; 'AutoLoot.h' = 'betterlooting'
-            'BetterLooting.ini' = 'dist\Data\SKSE\Plugins'; 'BetterLooting_AutoLoot.ini' = 'dist\Data\SKSE\Plugins'; 'LootMenuIE.swf' = 'dist\Data\Interface'; 'LootMenuRedesigned.swf' = 'dist\Data\Interface'
+            'BetterLooting.ini' = 'dist\Data\SKSE\Plugins'; 'BetterLooting_AutoLoot.ini' = 'dist\Data\SKSE\Plugins'; 'LootMenuIE.swf' = 'dist\Data\Interface'; 'LootMenuRedesigned.swf' = 'dist\Data\Interface'; 'QuickLootDetails.swf' = 'dist\Data\Interface'; 'QuickLootDetails_CategoryIcons.swf' = 'dist\Data\Interface'
             'Quick_Loot_1_1f_Source_Files__for_modders_-73096-1-1f.7z' = 'third_party'
           }
           foreach ($name in $map.Keys) {
@@ -172,7 +172,7 @@ jobs:
             'BetterLootingNative.psc' = 'papyrus\src'; 'BetterLootingMCM.psc' = 'papyrus\src'
             'Form.psc' = 'papyrus\stubs'; 'Quest.psc' = 'papyrus\stubs'; 'SKI_ConfigBase.psc' = 'papyrus\stubs'; 'SKI_QuestBase.psc' = 'papyrus\stubs'
             'TESV_Papyrus_Flags.flg' = 'papyrus'
-            'BetterLooting.ini' = 'dist\Data\SKSE\Plugins'; 'BetterLooting_AutoLoot.ini' = 'dist\Data\SKSE\Plugins'; 'LootMenuIE.swf' = 'dist\Data\Interface'; 'LootMenuRedesigned.swf' = 'dist\Data\Interface'
+            'BetterLooting.ini' = 'dist\Data\SKSE\Plugins'; 'BetterLooting_AutoLoot.ini' = 'dist\Data\SKSE\Plugins'; 'LootMenuIE.swf' = 'dist\Data\Interface'; 'LootMenuRedesigned.swf' = 'dist\Data\Interface'; 'QuickLootDetails.swf' = 'dist\Data\Interface'; 'QuickLootDetails_CategoryIcons.swf' = 'dist\Data\Interface'
             'BetterLooting.esp' = 'dist\Data'; 'BetterLooting.seq' = 'dist\Data\SEQ'
             'make_esp.py' = 'tools'
             'BetterLooting_Gold.dds' = 'dist\Data\Textures\Effects\Gradients'; 'BetterLooting_White.dds' = 'dist\Data\Textures\Effects\Gradients'
@@ -302,7 +302,7 @@ jobs:
             'BetterLootingNative.psc' = 'papyrus\src'; 'BetterLootingMCM.psc' = 'papyrus\src'
             'Form.psc' = 'papyrus\stubs'; 'Quest.psc' = 'papyrus\stubs'; 'SKI_ConfigBase.psc' = 'papyrus\stubs'; 'SKI_QuestBase.psc' = 'papyrus\stubs'
             'TESV_Papyrus_Flags.flg' = 'papyrus'
-            'BetterLooting.ini' = 'dist\Data\SKSE\Plugins'; 'BetterLooting_AutoLoot.ini' = 'dist\Data\SKSE\Plugins'; 'LootMenuIE.swf' = 'dist\Data\Interface'; 'LootMenuRedesigned.swf' = 'dist\Data\Interface'
+            'BetterLooting.ini' = 'dist\Data\SKSE\Plugins'; 'BetterLooting_AutoLoot.ini' = 'dist\Data\SKSE\Plugins'; 'LootMenuIE.swf' = 'dist\Data\Interface'; 'LootMenuRedesigned.swf' = 'dist\Data\Interface'; 'QuickLootDetails.swf' = 'dist\Data\Interface'; 'QuickLootDetails_CategoryIcons.swf' = 'dist\Data\Interface'
             'BetterLooting.esp' = 'dist\Data'; 'BetterLooting.seq' = 'dist\Data\SEQ'
             'make_esp.py' = 'tools'
             'BetterLooting_Gold.dds' = 'dist\Data\Textures\Effects\Gradients'; 'BetterLooting_White.dds' = 'dist\Data\Textures\Effects\Gradients'
@@ -365,6 +365,8 @@ jobs:
           Copy-Item (Join-Path $ws 'dist\Data\SKSE\Plugins\BetterLooting_AutoLoot.ini') $plug
           Copy-Item (Join-Path $ws 'dist\Data\Interface\LootMenuIE.swf') $iface
           Copy-Item (Join-Path $ws 'dist\Data\Interface\LootMenuRedesigned.swf') $iface
+          Copy-Item (Join-Path $ws 'dist\Data\Interface\QuickLootDetails.swf') $iface
+          Copy-Item (Join-Path $ws 'dist\Data\Interface\QuickLootDetails_CategoryIcons.swf') $iface
           Copy-Item (Join-Path $ws 'dist\Data\BetterLooting.esp') $data
           Copy-Item (Join-Path $ws 'dist\Data\SEQ\BetterLooting.seq') $seq
           Copy-Item (Join-Path $ws 'dist\Data\Textures') $data -Recurse -Force

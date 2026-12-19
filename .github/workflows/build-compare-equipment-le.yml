@@ -1,0 +1,74 @@
+name: Build CompareEquipmentLE (DLL + pacote)
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [ main, master ]
+    paths:
+      - 'CompareEquipmentLE/**'
+      - '.github/workflows/build-compare-equipment-le.yml'
+
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - name: Baixar o conteudo do repositorio
+        uses: actions/checkout@v4
+
+      - name: Preparar o MSBuild
+        uses: microsoft/setup-msbuild@v2
+
+      - name: Extrair a libSkyrim (codigo-fonte do QuickLoot 1.1f)
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $ws = $env:GITHUB_WORKSPACE
+          $arc = Get-ChildItem $ws -Recurse -File -Filter '*.7z' | Where-Object { $_.Name -match '(?i)quick.?loot' } | Select-Object -First 1
+          if (-not $arc) { throw 'Nao encontrei o arquivo .7z do QuickLoot 1.1f (libSkyrim) no repositorio.' }
+          $out = Join-Path $ws 'ql_src'
+          New-Item -ItemType Directory -Force $out | Out-Null
+          7z x $arc.FullName "-o$out" -y | Out-Null
+          Write-Host "libSkyrim extraida de $($arc.Name)"
+
+      - name: Copiar CompareEquipmentLE para ql_src\dll\CompareEquipmentLE
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $ws = $env:GITHUB_WORKSPACE
+          $dst = Join-Path $ws 'ql_src\dll\CompareEquipmentLE'
+          New-Item -ItemType Directory -Force $dst | Out-Null
+          Copy-Item (Join-Path $ws 'CompareEquipmentLE\*') $dst -Recurse -Force
+
+      - name: Compilar CompareEquipmentLE.dll (v140_xp / Release Win32)
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $ws = $env:GITHUB_WORKSPACE
+          $proj = Join-Path $ws 'ql_src\dll\CompareEquipmentLE\CompareEquipmentLE.vcxproj'
+          $slnDir = (Join-Path $ws 'ql_src\dll\')
+          msbuild $proj /p:Configuration=Release /p:Platform=Win32 /p:SolutionDir="$slnDir" /v:minimal
+          if ($LASTEXITCODE -ne 0) { throw "A compilacao falhou (codigo $LASTEXITCODE)." }
+
+      - name: Montar pacote CompareEquipmentLE
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $ws = $env:GITHUB_WORKSPACE
+          $pkg = Join-Path $ws 'pkg_ce\Data'
+          $plugins = Join-Path $pkg 'SKSE\Plugins'
+          $iface = Join-Path $pkg 'Interface'
+          New-Item -ItemType Directory -Force $plugins | Out-Null
+          New-Item -ItemType Directory -Force $iface | Out-Null
+
+          $dll = Get-ChildItem (Join-Path $ws 'ql_src\dll\CompareEquipmentLE') -Recurse -Filter 'CompareEquipmentLE.dll' | Select-Object -First 1
+          if (-not $dll) { throw 'CompareEquipmentLE.dll nao encontrada.' }
+          Copy-Item $dll.FullName $plugins
+          Copy-Item (Join-Path $ws 'CompareEquipmentLE\CompareEquipmentLE.ini') $plugins
+          Copy-Item (Join-Path $ws 'CompareEquipmentLE\Interface\CompareEquipment_assets.swf') $iface
+          Copy-Item (Join-Path $ws 'CompareEquipmentLE\Interface\CompareEquipment_script.swf') $iface
+
+      - name: Publicar artefacto CompareEquipmentLE
+        uses: actions/upload-artifact@v4
+        with:
+          name: CompareEquipmentLE-instalacao
+          path: pkg_ce/
