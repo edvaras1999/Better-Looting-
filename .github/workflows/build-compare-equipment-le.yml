@@ -1,7 +1,8 @@
-name: Build CompareEquipmentLE (DLL + pacote)
+name: Build CompareEquipmentLE (DLL + KHA-OS + pacote)
 
 on:
   workflow_dispatch:
+
 jobs:
   build:
     runs-on: windows-latest
@@ -33,7 +34,40 @@ jobs:
           New-Item -ItemType Directory -Force $dst | Out-Null
           Copy-Item (Join-Path $ws 'CompareEquipmentLE\*') $dst -Recurse -Force
 
-      - name: Compilar CompareEquipmentLE.dll (v140_xp / Release Win32)
+      - name: Preparar o Dear ImGui para o menu KHA-OS
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $ws = $env:GITHUB_WORKSPACE
+          $target = Join-Path $ws 'ql_src\dll\CompareEquipmentLE\ThirdParty\imgui'
+          if (Test-Path (Join-Path $target 'imgui.cpp')) { exit 0 }
+          $source = $null
+          $root = Join-Path $ws 'ThirdParty\imgui'
+          if (Test-Path (Join-Path $root 'imgui.cpp')) { $source = $root }
+          if (-not $source) {
+            $zip = Get-ChildItem $ws -Recurse -File -Filter '*.zip' -ErrorAction SilentlyContinue |
+              Where-Object { $_.Name -match '(?i)imgui' -and $_.FullName -notmatch '\\\\(imgui_tmp|ql_src)\\\\' } | Select-Object -First 1
+            if ($zip) {
+              $tmp = Join-Path $ws 'imgui_tmp'
+              Expand-Archive -Path $zip.FullName -DestinationPath $tmp -Force
+              $found = Get-ChildItem $tmp -Recurse -Filter 'imgui.cpp' | Select-Object -First 1
+              if ($found) { $source = $found.Directory.FullName }
+            }
+          }
+          if (-not $source) {
+            $tmp = Join-Path $ws 'imgui_tmp'
+            New-Item -ItemType Directory -Force $tmp | Out-Null
+            $zipPath = Join-Path $tmp 'imgui.zip'
+            Invoke-WebRequest -Uri 'https://github.com/ocornut/imgui/archive/refs/tags/v1.92.0.zip' -OutFile $zipPath
+            Expand-Archive -Path $zipPath -DestinationPath (Join-Path $tmp 'x') -Force
+            $found = Get-ChildItem (Join-Path $tmp 'x') -Recurse -Filter 'imgui.cpp' | Select-Object -First 1
+            if ($found) { $source = $found.Directory.FullName }
+          }
+          if (-not $source) { throw 'Nao encontrei o Dear ImGui.' }
+          New-Item -ItemType Directory -Force $target | Out-Null
+          Copy-Item (Join-Path $source '*') $target -Recurse -Force
+
+      - name: Compilar CompareEquipmentLE.dll (Release Win32)
         shell: pwsh
         run: |
           $ErrorActionPreference = 'Stop'
