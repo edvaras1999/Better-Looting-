@@ -164,7 +164,7 @@ CompareEquipmentMenuLE::CompareEquipmentMenuLE()
 	if (LoadMovie(kSwfName, GFxMovieView::SM_ShowAll, 0.0f))
 	{
 		_MESSAGE("CompareEquipmentLE: loaded Interface/%s.swf", kSwfName);
-		menuDepth = 4;		// acima do LootMenu (2) e do DetailsCard (3)
+		menuDepth = 5;		// acima do LootMenu (2), Fader (3) e DetailsCard (4)
 		flags = kType_DoNotDeleteOnClose | kType_DoNotPreventGameSave | kType_Unk10000;
 	}
 	else
@@ -419,7 +419,8 @@ void CompareEquipmentMenuLE::UI_Apply()
 		view->Invoke("_root.createWeaponComparisonItemCard", nullptr, &disp, 1);
 	}
 
-	view->Invoke("_root.showMenu", nullptr, nullptr, 0);
+	const bool showOk = view->Invoke("_root.showMenu", nullptr, nullptr, 0);
+	_MESSAGE("CompareEquipmentLE: showMenu item='%s' eq=%u ok=%d", st.selected.name.c_str(), (unsigned)st.equipped.size(), showOk ? 1 : 0);
 	view->SetVisible(true);
 	CEBridge::SetCompareActive(true);
 }

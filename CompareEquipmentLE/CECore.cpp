@@ -404,7 +404,15 @@ namespace CECore
 		std::vector<CEItemDetails> equipped;
 		GatherEquipped(actor, selForm, equipped);
 
+		if (!CompareEquipmentMenuLE::GetSingleton())
+		{
+			_MESSAGE("CompareEquipmentLE: menu ainda nao aberto, a pedir abertura...");
+			CompareEquipmentMenuLE::SendRequestStart();
+		}
+
 		const char *actorName = actor->GetReferenceName();
+		_MESSAGE("CompareEquipmentLE: comparar '%s' vs %u equipado(s) (offset=%d,%d)",
+			sel.name.c_str(), (unsigned)equipped.size(), ox, oy);
 		CompareEquipmentMenuLE::ShowComparison(
 			(actorName && actorName[0]) ? actorName : "Player",
 			sel, equipped, ox, oy, g_cfg.iScale, g_cfg.iBgAlpha, g_cfg.iLayout, g_cfg.iMaxRows);
@@ -419,6 +427,86 @@ namespace CECore
 		if (XInputGetState(0, &st) != ERROR_SUCCESS)
 			return false;
 		return (st.Gamepad.wButtons & (WORD)mask) != 0;
+	}
+
+	static void UpdateSkyUIButtonPrompt(MenuManager *mm)
+	{
+		static std::string s_lastMenu;
+		static bool s_buttonShown = false;
+
+		if (!g_cfg.bEnabled || !g_cfg.bInMenuEnabled || !mm)
+		{
+			s_lastMenu.clear();
+			s_buttonShown = false;
+			return;
+		}
+
+		static const char *kMenus[4] = { "InventoryMenu", "ContainerMenu", "BarterMenu", "GiftMenu" };
+		const char *activeName = nullptr;
+		for (int i = 0; i < 4; ++i)
+		{
+			if (mm->IsMenuOpen(kMenus[i]))
+			{
+				activeName = kMenus[i];
+				break;
+			}
+		}
+
+		if (!activeName)
+		{
+			s_lastMenu.clear();
+			s_buttonShown = false;
+			return;
+		}
+
+		IMenu *menu = mm->GetMenu(activeName);
+		if (!menu || !menu->view)
+			return;
+
+		TESForm *selForm = nullptr;
+		SInt32 dummyVal = 0;
+		const bool isComparable = TryReadSelectedFromItemMenu(activeName, selForm, dummyVal) &&
+			selForm && (selForm->IsWeapon() || selForm->IsArmor());
+
+		if (s_lastMenu != activeName)
+		{
+			s_lastMenu = activeName;
+			s_buttonShown = false;
+		}
+
+		if (isComparable && !s_buttonShown)
+		{
+			GFxValue bp;
+			const char *bpPath = "_root.Menu_mc.bottomBar.buttonPanel";
+			if (!menu->view->GetVariable(&bp, bpPath) || !bp.IsObject())
+			{
+				bpPath = "_root.Menu_mc.bottomBar_mc.buttonPanel";
+				if (!menu->view->GetVariable(&bp, bpPath) || !bp.IsObject())
+					return;
+			}
+
+			const UINT sc = MapVirtualKeyA((UINT)g_cfg.iCompareKeyVK, MAPVK_VK_TO_VSC);
+			GFxValue ctrl;
+			menu->view->CreateObject(&ctrl);
+			ctrl.SetMember("keyCode", GFxValue((double)(sc ? sc : 47)));
+
+			GFxValue btn;
+			menu->view->CreateObject(&btn);
+			btn.SetMember("text", GFxValue("Compare"));
+			btn.SetMember("controls", ctrl);
+
+			std::string addPath = std::string(bpPath) + ".addButton";
+			std::string updPath = std::string(bpPath) + ".updateButtons";
+			if (menu->view->Invoke(addPath.c_str(), nullptr, &btn, 1))
+			{
+				menu->view->Invoke(updPath.c_str(), nullptr, nullptr, 0);
+				s_buttonShown = true;
+			}
+		}
+		else if (!isComparable && s_buttonShown)
+		{
+			s_buttonShown = false;
+		}
 	}
 
 	static DWORD WINAPI PollThread(LPVOID)
@@ -466,6 +554,13 @@ namespace CECore
 				continue;
 			}
 
+			static DWORD s_lastPromptTick = 0;
+			if (now - s_lastPromptTick > 250)
+			{
+				s_lastPromptTick = now;
+				UpdateSkyUIButtonPrompt(mm);
+			}
+
 			const bool isDown = ((GetAsyncKeyState(g_cfg.iCompareKeyVK) & 0x8000) != 0) || IsPadButtonDown(g_cfg.iPadMask);
 			if (isDown && !wasDown)
 			{
@@ -473,8 +568,8 @@ namespace CECore
 				reloadDone = false;
 				if (CompareEquipmentMenuLE::IsShowing())
 					CompareEquipmentMenuLE::Hide();
-				else
-					BuildAndShowComparison();
+				else if (!BuildAndShowComparison())
+					_MESSAGE("CompareEquipmentLE: tecla %d premida, mas nenhum item arma/armadura selecionado", g_cfg.iCompareKeyVK);
 			}
 			else if (isDown && wasDown && !reloadDone && g_cfg.iReloadHoldMs > 0 && (now - downTime) >= (DWORD)g_cfg.iReloadHoldMs)
 			{
@@ -496,4 +591,16 @@ namespace CECore
 		if (th)
 			CloseHandle(th);
 	}
+}
+
+extern "C" __declspec(dllexport) int __cdecl CE_GetCompareKey(int *outKeyDIK)
+{
+	if (!CECore::g_cfg.bEnabled || !CECore::g_cfg.bUseBetterLooting)
+		return 0;
+	if (outKeyDIK)
+	{
+		const UINT sc = MapVirtualKeyA((UINT)CECore::g_cfg.iCompareKeyVK, MAPVK_VK_TO_VSC);
+		*outKeyDIK = sc ? (int)sc : 47;
+	}
+	return 1;
 }

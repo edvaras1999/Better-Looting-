@@ -1949,6 +1949,37 @@ void LootMenu::UI_ButtonBar(GFxMovieView *a_view)
 		buttons.PushBack(button);
 	}
 
+	// Botao [V] Comparar quando CompareEquipmentLE.dll estiver ativo e o item for arma/armadura
+	if (!pad && m_selectedIndex >= 0 && m_selectedIndex < (SInt32)m_items.size())
+	{
+		const ItemData &sel = m_items[m_selectedIndex];
+		if (sel.pEntry && sel.pEntry->baseForm && (sel.pEntry->baseForm->IsWeapon() || sel.pEntry->baseForm->IsArmor()))
+		{
+			HMODULE ceMod = GetModuleHandleA("CompareEquipmentLE.dll");
+			if (ceMod)
+			{
+				typedef int (__cdecl *FnGetCompareKey)(int *);
+				FnGetCompareKey fnKey = (FnGetCompareKey)GetProcAddress(ceMod, "CE_GetCompareKey");
+				int dik = 47; // DIK_V por omissao
+				if (fnKey && fnKey(&dik) && dik >= 0)
+				{
+					const char *cmpLabel = (Settings::iLanguage == 1) ? "Comparar" : "Compare";
+					GFxValue label;
+					SetGFxString(a_view, label, cmpLabel);
+					GFxValue index = (double)dik;
+					GFxValue stolenFlag(false);
+
+					GFxValue button;
+					a_view->CreateObject(&button);
+					button.SetMember("label", label);
+					button.SetMember("index", index);
+					button.SetMember("stolen", stolenFlag);
+					buttons.PushBack(button);
+				}
+			}
+		}
+	}
+
 	a_view->SetVariable("_root.lootMenu.buttonBar.dataProvider", buttons);
 	a_view->Invoke("_root.lootMenu.buttonBar.invalidateData", nullptr, nullptr, 0);
 }

@@ -478,7 +478,7 @@ DetailsCardMenu::DetailsCardMenu()
 	if (LoadMovie(kDetailsSwfName, GFxMovieView::SM_ShowAll, 0.0f))
 	{
 		_MESSAGE("  loaded Interface/%s.swf successfully", kDetailsSwfName);
-		menuDepth = 3;
+		menuDepth = 4;		// acima do LootMenu (2) e do Fader Menu (3)
 		flags = kType_DoNotDeleteOnClose | kType_DoNotPreventGameSave | kType_Unk10000;
 	}
 	else
@@ -504,6 +504,7 @@ UInt32 DetailsCardMenu::ProcessMessage(UIMessage *message)
 		ms_pSingleton = this;
 		if (view)
 			view->SetVisible(false);
+		_MESSAGE("DetailsCard: menu aberto (depth=%d, view=%p)", (int)menuDepth, (void *)view);
 		return 0;
 	case UIMessage::kMessage_Close:
 		if (view)
@@ -554,6 +555,8 @@ void DetailsCardMenu::UpdateFromLootMenu(
 	bool passiveInactive)
 {
 	CompareBridge::PublishSelection(item, isVisible);
+	if (!ms_pSingleton)
+		SendRequestStart();
 	if (!Settings::bDetailsEnabled || CompareBridge::IsExternalCompareActive() || !isVisible || !item || !item->pEntry || !item->pEntry->baseForm)
 	{
 		if (s_lootShowing)
@@ -869,8 +872,15 @@ void DetailsCardMenu::UI_Render()
 	args[9] = GFxValue(cardH);
 
 	GFxValue ret;
-	view->Invoke("_root.qldRender", &ret, args, 10);
+	const bool invokeOk = view->Invoke("_root.qldRender", &ret, args, 10);
 	view->SetVisible(true);
+	static bool s_loggedFirst = false;
+	if (!s_loggedFirst || !invokeOk)
+	{
+		s_loggedFirst = true;
+		_MESSAGE("DetailsCard: UI_Render item=%s x=%.0f y=%.0f w=%.0f h=%.0f scale=%.2f ok=%d",
+			c.name.c_str(), x, y, cardW, cardH, scale, invokeOk ? 1 : 0);
+	}
 }
 
 // =====================================================================
@@ -939,6 +949,7 @@ extern "C" __declspec(dllexport) void __cdecl BL_SetCompareActive(int active)
 	const LONG prev = InterlockedExchange(&s_externalCompareActive, val);
 	if (prev != val)
 	{
+		_MESSAGE("DetailsCard: BL_SetCompareActive(%d)", (int)val);
 		if (val)
 			DetailsCardMenu::HideOverlayOnly();
 	}
