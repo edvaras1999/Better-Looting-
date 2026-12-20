@@ -179,7 +179,7 @@ namespace CECore
 			TESObjectWEAP *w = static_cast<TESObjectWEAP *>(form);
 			d.isWeapon  = true;
 			d.damage    = (double)w->attackDamage;
-			d.crit      = (double)w->critDamage;
+			d.crit      = (double)w->critDamage();
 			d.speed     = (double)w->speed();
 			d.stagger   = (double)w->stagger();
 			d.reach     = (double)w->reach();

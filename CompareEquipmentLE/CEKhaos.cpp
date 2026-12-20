@@ -57,18 +57,18 @@ namespace
 
 	static void ApplyThemeIfChanged()
 	{
-		const KhaosThemeSnapshot *snap = nullptr;
+		KHAOS_UI_ThemeSnapshot snap = {};
+		snap.apiVersion = KHAOS_UI_THEME_API_VERSION;
+		snap.structSize = sizeof(snap);
 		HMODULE khaos = GetModuleHandleA("KHAOS.dll");
-		if (khaos)
-		{
-			typedef const KhaosThemeSnapshot *(*FnGetTheme)();
-			FnGetTheme fn = (FnGetTheme)GetProcAddress(khaos, "KhaosTheme_GetSnapshot");
-			if (fn)
-				snap = fn();
-		}
-		if (!snap || snap->generation == s_themeGen)
+		if (!khaos)
 			return;
-		s_themeGen = snap->generation;
+		KHAOS_UI_GetThemeSnapshotFn fn = (KHAOS_UI_GetThemeSnapshotFn)GetProcAddress(khaos, "KHAOS_UI_GetThemeSnapshot");
+		if (!fn || !fn(&snap))
+			return;
+		if (snap.generation == s_themeGen)
+			return;
+		s_themeGen = snap.generation;
 		ImGui::StyleColorsDark();
 	}
 
