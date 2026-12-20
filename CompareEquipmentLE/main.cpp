@@ -5,6 +5,7 @@
 #include "CEBridge.h"
 #include "CEMenuLE.h"
 #include "CECore.h"
+#include "CEKhaos.h"
 
 class CompareEquipmentLEPlugin : public SKSEPlugin
 {
@@ -20,7 +21,7 @@ public:
 		}
 
 		SetName("CompareEquipmentLE");
-		SetVersion(1);
+		SetVersion(2);
 		return true;
 	}
 
@@ -34,6 +35,7 @@ public:
 	{
 		CECore::LoadConfig();
 		CEBridge::Init();
+		CEKhaos::Init();
 		if (CompareEquipmentMenuLE::Install())
 			CECore::StartTicker();
 	}

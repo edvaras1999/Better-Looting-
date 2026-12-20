@@ -1722,16 +1722,12 @@ void LootMenu::UI_Open(GFxMovieView *a_view)
 			if (chance > 90.0) chance = 90.0;
 			const int pct = (int)(chance + 0.5);
 
-			const char *pctHex = "#FF4444";                 // vermelho
-			if (pct >= 75) pctHex = "#66FF66";              // verde
-			else if (pct >= 50) pctHex = "#FFD700";         // amarelo
-			else if (pct >= 25) pctHex = "#FF9933";         // laranja
-
-			// cor do nome/icone fica para classe/valor; apenas a percentagem usa a cor de pickpocket
-			char htmlBuf[512];
-			sprintf_s(htmlBuf, "<font color=\"%s\">%s</font> <font color=\"%s\">(%d%%)</font>",
-				rowHex, rawItemName, pctHex, pct);
-			displayStr = htmlBuf;
+			// O SWF renderiza displayName como texto simples (nao htmlText),
+			// por isso nao colocamos tags <font> que apareceriam literalmente.
+			// A cor da linha/icone continua reservada para valor/classe do item.
+			char ppBuf[512];
+			sprintf_s(ppBuf, "%s (%d%%)", rawItemName, pct);
+			displayStr = ppBuf;
 		}
 
 		GFxValue name;

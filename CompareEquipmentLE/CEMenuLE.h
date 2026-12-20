@@ -3,21 +3,32 @@
 #include <SKSE.h>
 #include <SKSE/GameMenus.h>
 #include <string>
+#include <vector>
 
-struct CEItemCardData
+struct CEItemDetails
 {
 	bool        valid;
+	bool        isWeapon;
+	bool        isArmor;
 	std::string name;
-	std::string category;
-	std::string stats;
-	std::string compareLine;
-	std::string effects;
+	std::string slotText;
+	std::string typeText;
+	double      armorRating;
+	double      damage;
+	double      crit;
 	SInt32      value;
-	double      weight;
-	bool        isEquipped;
-	bool        isEnchanted;
+	double      speed;
+	double      stagger;
+	double      reach;
+	std::string effects;
+	std::string iconLabel;
 
-	CEItemCardData() : valid(false), value(0), weight(0.0), isEquipped(false), isEnchanted(false) {}
+	CEItemDetails() :
+		valid(false), isWeapon(false), isArmor(false),
+		armorRating(0.0), damage(0.0), crit(0.0),
+		value(0), speed(1.0), stagger(0.0), reach(1.0),
+		iconLabel("default_misc")
+	{}
 };
 
 class CompareEquipmentMenuLE : public IMenu
@@ -35,7 +46,17 @@ public:
 	static bool SendRequestStart();
 	static CompareEquipmentMenuLE *GetSingleton() { return ms_pSingleton; }
 
-	static void ShowComparison(const CEItemCardData &selected, const CEItemCardData &equipped, int scale, int bgAlpha);
+	static void ShowComparison(
+		const std::string &actorName,
+		const CEItemDetails &selected,
+		const std::vector<CEItemDetails> &equipped,
+		int offsetX,
+		int offsetY,
+		int scale,
+		int bgAlpha,
+		int layout,
+		int maxRows);
+
 	static void Hide();
 	static bool IsShowing();
 

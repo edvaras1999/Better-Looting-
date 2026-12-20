@@ -6,27 +6,48 @@ namespace CECore
 {
 	struct Config
 	{
+		// Geral
 		bool bEnabled;
-		bool bUseBetterLooting;
-		bool bOutOfMenuEnabled;
-		bool bToggleMode;
-		int  iCompareKeyVK;		// Virtual-Key (omissao 'V' = 0x56)
+		bool bUseIcons;
+		int  iMaxRows;
+		int  iLayout;			// 0 = centered, 1 = upward, 2 = downward
 		int  iScale;
 		int  iBgAlpha;
 
+		// Em Menus (Inventory / Container / Barter / Gift / Crafting)
+		bool bInMenuEnabled;
+		int  iInMenuOffsetX;
+		int  iInMenuOffsetY;
+
+		// Fora de Menus (Mundo)
+		bool bOutOfMenuEnabled;
+		bool bToggleMode;
+		int  iOutMenuOffsetX;
+		int  iOutMenuOffsetY;
+
+		// Better Looting (QuickLoot)
+		bool bUseBetterLooting;
+		int  iBLOffsetX;
+		int  iBLOffsetY;
+
+		// Controlos
+		int  iCompareKeyVK;		// Virtual-Key (omissao 'V' = 86)
+		int  iHoldDurationMs;	// segurar para voltar ao jogador (500ms)
+		int  iReloadHoldMs;		// segurar para recarregar INI (3000ms)
+		int  iPadMask;			// XInput mask (omissao D-pad Left = 0x0004)
+
 		Config() :
-			bEnabled(true),
-			bUseBetterLooting(true),
-			bOutOfMenuEnabled(true),
-			bToggleMode(true),
-			iCompareKeyVK('V'),
-			iScale(100),
-			iBgAlpha(88)
+			bEnabled(true), bUseIcons(true), iMaxRows(4), iLayout(0), iScale(100), iBgAlpha(88),
+			bInMenuEnabled(true), iInMenuOffsetX(590), iInMenuOffsetY(250),
+			bOutOfMenuEnabled(true), bToggleMode(true), iOutMenuOffsetX(450), iOutMenuOffsetY(250),
+			bUseBetterLooting(true), iBLOffsetX(120), iBLOffsetY(320),
+			iCompareKeyVK('V'), iHoldDurationMs(500), iReloadHoldMs(3000), iPadMask(0x0004)
 		{}
 	};
 
 	extern Config g_cfg;
 
 	void LoadConfig();
+	void SaveConfig();
 	void StartTicker();
 }

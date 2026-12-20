@@ -478,7 +478,7 @@ DetailsCardMenu::DetailsCardMenu()
 	if (LoadMovie(kDetailsSwfName, GFxMovieView::SM_ShowAll, 0.0f))
 	{
 		_MESSAGE("  loaded Interface/%s.swf successfully", kDetailsSwfName);
-		menuDepth = 1;
+		menuDepth = 3;
 		flags = kType_DoNotDeleteOnClose | kType_DoNotPreventGameSave | kType_Unk10000;
 	}
 	else
@@ -841,7 +841,7 @@ void DetailsCardMenu::UI_Render()
 		else					// Por baixo (omissao: iDetailsSide=2)
 		{
 			x = 640.0 + baseOffsetX;
-			y = 360.0 + baseOffsetY + 235.0;
+			y = 360.0 + baseOffsetY + 265.0;
 		}
 	}
 	else

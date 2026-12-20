@@ -9,16 +9,19 @@
 #include <SKSE/GameReferences.h>
 #include <SKSE/GameExtraData.h>
 #include <SKSE/GameRTTI.h>
+#include <SKSE/Scaleform.h>
 
 #ifndef NOMINMAX
 #define NOMINMAX
 #endif
 #define WIN32_LEAN_AND_MEAN
 #include <Windows.h>
+#include <Xinput.h>
 
 #include <cstdio>
 #include <cstring>
 #include <string>
+#include <vector>
 
 namespace CECore
 {
@@ -48,98 +51,203 @@ namespace CECore
 		return path;
 	}
 
+	static void WriteInt(const char *sec, const char *key, int val, const char *path)
+	{
+		char buf[32];
+		sprintf_s(buf, "%d", val);
+		WritePrivateProfileStringA(sec, key, buf, path);
+	}
+
 	void LoadConfig()
 	{
 		const char *p = IniPath();
 		g_cfg.bEnabled          = GetPrivateProfileIntA("General", "bEnabled", 1, p) != 0;
-		g_cfg.bUseBetterLooting = GetPrivateProfileIntA("BetterLooting", "bEnabled", 1, p) != 0;
-		g_cfg.bOutOfMenuEnabled = GetPrivateProfileIntA("OutOfMenu", "bEnabled", 1, p) != 0;
-		g_cfg.bToggleMode       = GetPrivateProfileIntA("OutOfMenu", "bToggleMode", 1, p) != 0;
-		g_cfg.iCompareKeyVK     = GetPrivateProfileIntA("Controls", "iCompareKeyVK", 'V', p);
+		g_cfg.bUseIcons         = GetPrivateProfileIntA("General", "bUseIcons", 1, p) != 0;
+		g_cfg.iMaxRows          = GetPrivateProfileIntA("General", "iMaxRows", 4, p);
+		g_cfg.iLayout           = GetPrivateProfileIntA("General", "iLayout", 0, p);
 		g_cfg.iScale            = GetPrivateProfileIntA("General", "iScale", 100, p);
 		g_cfg.iBgAlpha          = GetPrivateProfileIntA("General", "iBgAlpha", 88, p);
+
+		g_cfg.bInMenuEnabled    = GetPrivateProfileIntA("InMenu", "bEnabled", 1, p) != 0;
+		g_cfg.iInMenuOffsetX    = GetPrivateProfileIntA("InMenu", "iOffsetX", 590, p);
+		g_cfg.iInMenuOffsetY    = GetPrivateProfileIntA("InMenu", "iOffsetY", 250, p);
+
+		g_cfg.bOutOfMenuEnabled = GetPrivateProfileIntA("OutOfMenu", "bEnabled", 1, p) != 0;
+		g_cfg.bToggleMode       = GetPrivateProfileIntA("OutOfMenu", "bToggleMode", 1, p) != 0;
+		g_cfg.iOutMenuOffsetX   = GetPrivateProfileIntA("OutOfMenu", "iOffsetX", 450, p);
+		g_cfg.iOutMenuOffsetY   = GetPrivateProfileIntA("OutOfMenu", "iOffsetY", 250, p);
+
+		g_cfg.bUseBetterLooting = GetPrivateProfileIntA("BetterLooting", "bEnabled", 1, p) != 0;
+		g_cfg.iBLOffsetX        = GetPrivateProfileIntA("BetterLooting", "iOffsetX", 120, p);
+		g_cfg.iBLOffsetY        = GetPrivateProfileIntA("BetterLooting", "iOffsetY", 320, p);
+
+		g_cfg.iCompareKeyVK     = GetPrivateProfileIntA("Controls", "iCompareKeyVK", 'V', p);
+		g_cfg.iHoldDurationMs   = GetPrivateProfileIntA("Controls", "iHoldDurationMs", 500, p);
+		g_cfg.iReloadHoldMs     = GetPrivateProfileIntA("Controls", "iReloadHoldMs", 3000, p);
+		g_cfg.iPadMask          = GetPrivateProfileIntA("Controls", "iPadMask", 0x0004, p);
+
 		if (g_cfg.iScale < 50) g_cfg.iScale = 50;
 		if (g_cfg.iScale > 200) g_cfg.iScale = 200;
 		if (g_cfg.iBgAlpha < 0) g_cfg.iBgAlpha = 0;
 		if (g_cfg.iBgAlpha > 100) g_cfg.iBgAlpha = 100;
-		_MESSAGE("CompareEquipmentLE: config carregada de %s (VK=%d, scale=%d, alpha=%d)",
-			p, g_cfg.iCompareKeyVK, g_cfg.iScale, g_cfg.iBgAlpha);
+		if (g_cfg.iMaxRows < 1) g_cfg.iMaxRows = 1;
+		if (g_cfg.iMaxRows > 4) g_cfg.iMaxRows = 4;
+		if (g_cfg.iLayout < 0 || g_cfg.iLayout > 2) g_cfg.iLayout = 0;
+
+		_MESSAGE("CompareEquipmentLE: config carregada (VK=%d, scale=%d, alpha=%d, inMenu=%d, world=%d, BL=%d)",
+			g_cfg.iCompareKeyVK, g_cfg.iScale, g_cfg.iBgAlpha,
+			g_cfg.bInMenuEnabled ? 1 : 0, g_cfg.bOutOfMenuEnabled ? 1 : 0, g_cfg.bUseBetterLooting ? 1 : 0);
 	}
 
-	static void FillCard(CEItemCardData &dst, TESForm *form, SInt32 value, double weight, bool isEnchanted, bool isEquipped, const char *overrideName)
+	void SaveConfig()
 	{
-		dst = CEItemCardData();
+		const char *p = IniPath();
+		WriteInt("General", "bEnabled", g_cfg.bEnabled ? 1 : 0, p);
+		WriteInt("General", "bUseIcons", g_cfg.bUseIcons ? 1 : 0, p);
+		WriteInt("General", "iMaxRows", g_cfg.iMaxRows, p);
+		WriteInt("General", "iLayout", g_cfg.iLayout, p);
+		WriteInt("General", "iScale", g_cfg.iScale, p);
+		WriteInt("General", "iBgAlpha", g_cfg.iBgAlpha, p);
+
+		WriteInt("InMenu", "bEnabled", g_cfg.bInMenuEnabled ? 1 : 0, p);
+		WriteInt("InMenu", "iOffsetX", g_cfg.iInMenuOffsetX, p);
+		WriteInt("InMenu", "iOffsetY", g_cfg.iInMenuOffsetY, p);
+
+		WriteInt("OutOfMenu", "bEnabled", g_cfg.bOutOfMenuEnabled ? 1 : 0, p);
+		WriteInt("OutOfMenu", "bToggleMode", g_cfg.bToggleMode ? 1 : 0, p);
+		WriteInt("OutOfMenu", "iOffsetX", g_cfg.iOutMenuOffsetX, p);
+		WriteInt("OutOfMenu", "iOffsetY", g_cfg.iOutMenuOffsetY, p);
+
+		WriteInt("BetterLooting", "bEnabled", g_cfg.bUseBetterLooting ? 1 : 0, p);
+		WriteInt("BetterLooting", "iOffsetX", g_cfg.iBLOffsetX, p);
+		WriteInt("BetterLooting", "iOffsetY", g_cfg.iBLOffsetY, p);
+
+		WriteInt("Controls", "iCompareKeyVK", g_cfg.iCompareKeyVK, p);
+		WriteInt("Controls", "iHoldDurationMs", g_cfg.iHoldDurationMs, p);
+		WriteInt("Controls", "iReloadHoldMs", g_cfg.iReloadHoldMs, p);
+		WriteInt("Controls", "iPadMask", g_cfg.iPadMask, p);
+	}
+
+	static const char *SlotNames(TESObjectARMO *armor, std::string &out)
+	{
+		out.clear();
+		struct PartPair { UInt32 mask; const char *name; };
+		static const PartPair kParts[] = {
+			{ BGSBipedObjectForm::kPart_Head,     "Head" },
+			{ BGSBipedObjectForm::kPart_Hair,     "Hair" },
+			{ BGSBipedObjectForm::kPart_Body,     "Body" },
+			{ BGSBipedObjectForm::kPart_Hands,    "Hands" },
+			{ BGSBipedObjectForm::kPart_Forearms, "Forearms" },
+			{ BGSBipedObjectForm::kPart_Amulet,   "Amulet" },
+			{ BGSBipedObjectForm::kPart_Ring,     "Ring" },
+			{ BGSBipedObjectForm::kPart_Feet,     "Feet" },
+			{ BGSBipedObjectForm::kPart_Calves,   "Calves" },
+			{ BGSBipedObjectForm::kPart_Shield,   "Shield" },
+			{ BGSBipedObjectForm::kPart_Circlet,  "Circlet" },
+			{ BGSBipedObjectForm::kPart_Ears,     "Ears" },
+		};
+		for (size_t i = 0; i < sizeof(kParts) / sizeof(kParts[0]); ++i)
+		{
+			if (armor->HasPartOf(kParts[i].mask))
+			{
+				if (!out.empty()) out += ", ";
+				out += kParts[i].name;
+			}
+		}
+		if (out.empty()) out = "Armor";
+		return out.c_str();
+	}
+
+	static void FillDetails(CEItemDetails &d, TESForm *form, SInt32 value, const char *overrideName, const char *slotOverride)
+	{
+		d = CEItemDetails();
 		if (!form)
 			return;
-		dst.valid       = true;
-		dst.value       = value;
-		dst.weight      = weight;
-		dst.isEnchanted = isEnchanted;
-		dst.isEquipped  = isEquipped;
 
+		d.valid = true;
+		d.value = value;
 		if (overrideName && overrideName[0])
-			dst.name = overrideName;
+			d.name = overrideName;
 		else
 		{
 			TESFullName *fn = DYNAMIC_CAST<TESFullName *>(form);
-			dst.name = (fn && fn->GetFullName()) ? fn->GetFullName() : "";
+			d.name = (fn && fn->GetFullName()) ? fn->GetFullName() : "";
 		}
 
-		char buf[128];
 		if (form->IsWeapon())
 		{
 			TESObjectWEAP *w = static_cast<TESObjectWEAP *>(form);
-			dst.category = "Weapon";
-			sprintf_s(buf, "DMG %d  |  Val %d  |  Wt %.1f", (int)w->attackDamage, (int)value, weight);
-			dst.stats = buf;
+			d.isWeapon  = true;
+			d.damage    = (double)w->attackDamage;
+			d.crit      = (double)w->critDamage;
+			d.speed     = (double)w->speed();
+			d.stagger   = (double)w->stagger();
+			d.reach     = (double)w->reach();
+			d.slotText  = (slotOverride && slotOverride[0]) ? slotOverride : "Weapon";
+			d.typeText  = "Weapon";
+			d.iconLabel = "default_weapon";
 		}
 		else if (form->IsArmor())
 		{
 			TESObjectARMO *a = static_cast<TESObjectARMO *>(form);
-			dst.category = "Armor";
-			sprintf_s(buf, "AR %d  |  Val %d  |  Wt %.1f", (int)(a->armorValTimes100 / 100), (int)value, weight);
-			dst.stats = buf;
-		}
-		else
-		{
-			dst.category = "Item";
-			sprintf_s(buf, "Val %d  |  Wt %.1f", (int)value, weight);
-			dst.stats = buf;
+			d.isArmor     = true;
+			d.armorRating = (double)(a->armorValTimes100 / 100);
+			SlotNames(a, d.slotText);
+			if (a->IsLightArmor())
+			{
+				d.typeText = "Light Armor";
+				d.iconLabel = "lightarmor_body";
+			}
+			else if (a->IsHeavyArmor())
+			{
+				d.typeText = "Heavy Armor";
+				d.iconLabel = "armor_body";
+			}
+			else
+			{
+				d.typeText = "Clothing";
+				d.iconLabel = "clothing_body";
+			}
 		}
 	}
 
-	static TESForm *FindEquippedMatch(TESForm *selectedForm)
+	static void GatherEquipped(Actor *actor, TESForm *selectedForm, std::vector<CEItemDetails> &outEq)
 	{
-		if (!selectedForm || !g_thePlayer)
-			return nullptr;
+		outEq.clear();
+		if (!actor || !selectedForm)
+			return;
 
 		if (selectedForm->IsWeapon())
 		{
-			TESForm *rh = g_thePlayer->GetEquippedObject(false);
+			TESForm *rh = actor->GetEquippedObject(false);
 			if (rh && rh->IsWeapon())
-				return rh;
-			TESForm *lh = g_thePlayer->GetEquippedObject(true);
-			if (lh && lh->IsWeapon())
-				return lh;
-			return nullptr;
+			{
+				TESValueForm *vf = DYNAMIC_CAST<TESValueForm *>(rh);
+				CEItemDetails d;
+				FillDetails(d, rh, vf ? (SInt32)vf->value : 0, nullptr, "Right Hand");
+				outEq.push_back(d);
+			}
+			TESForm *lh = actor->GetEquippedObject(true);
+			if (lh && lh->IsWeapon() && lh != rh)
+			{
+				TESValueForm *vf = DYNAMIC_CAST<TESValueForm *>(lh);
+				CEItemDetails d;
+				FillDetails(d, lh, vf ? (SInt32)vf->value : 0, nullptr, "Left Hand");
+				outEq.push_back(d);
+			}
+			return;
 		}
 
 		if (selectedForm->IsArmor())
 		{
 			TESObjectARMO *selArmor = static_cast<TESObjectARMO *>(selectedForm);
 			static const UInt32 kParts[] = {
-				BGSBipedObjectForm::kPart_Body,
-				BGSBipedObjectForm::kPart_Head,
-				BGSBipedObjectForm::kPart_Hair,
-				BGSBipedObjectForm::kPart_Hands,
-				BGSBipedObjectForm::kPart_Forearms,
-				BGSBipedObjectForm::kPart_Feet,
-				BGSBipedObjectForm::kPart_Calves,
-				BGSBipedObjectForm::kPart_Shield,
-				BGSBipedObjectForm::kPart_Amulet,
-				BGSBipedObjectForm::kPart_Ring,
-				BGSBipedObjectForm::kPart_Circlet,
-				BGSBipedObjectForm::kPart_Ears
+				BGSBipedObjectForm::kPart_Body, BGSBipedObjectForm::kPart_Head,
+				BGSBipedObjectForm::kPart_Hair, BGSBipedObjectForm::kPart_Hands,
+				BGSBipedObjectForm::kPart_Forearms, BGSBipedObjectForm::kPart_Feet,
+				BGSBipedObjectForm::kPart_Calves, BGSBipedObjectForm::kPart_Shield,
+				BGSBipedObjectForm::kPart_Amulet, BGSBipedObjectForm::kPart_Ring,
+				BGSBipedObjectForm::kPart_Circlet, BGSBipedObjectForm::kPart_Ears
 			};
 			UInt32 targetMask = 0;
 			for (size_t i = 0; i < sizeof(kParts) / sizeof(kParts[0]); ++i)
@@ -148,12 +256,12 @@ namespace CECore
 					targetMask |= kParts[i];
 			}
 			if (!targetMask)
-				return nullptr;
+				return;
 
-			ExtraContainerChanges *ex = g_thePlayer->extraData.GetExtraData<ExtraContainerChanges>();
+			ExtraContainerChanges *ex = actor->extraData.GetExtraData<ExtraContainerChanges>();
 			InventoryChanges *ch = ex ? ex->changes : nullptr;
 			if (!ch || !ch->entryList)
-				return nullptr;
+				return;
 
 			for (InventoryEntryData *entry : *ch->entryList)
 			{
@@ -172,33 +280,102 @@ namespace CECore
 					continue;
 				TESObjectARMO *eqArmor = static_cast<TESObjectARMO *>(entry->baseForm);
 				if (eqArmor->HasPartOf(targetMask))
-					return eqArmor;
+				{
+					TESValueForm *vf = DYNAMIC_CAST<TESValueForm *>(eqArmor);
+					CEItemDetails d;
+					FillDetails(d, eqArmor, vf ? (SInt32)vf->value : 0, nullptr, nullptr);
+					outEq.push_back(d);
+				}
 			}
 		}
+	}
 
-		return nullptr;
+	static bool TryReadSelectedFromItemMenu(const char *menuName, TESForm *&outForm, SInt32 &outVal)
+	{
+		MenuManager *mm = MenuManager::GetSingleton();
+		if (!mm || !mm->IsMenuOpen(menuName))
+			return false;
+
+		IMenu *menu = mm->GetMenu(menuName);
+		if (!menu || !menu->view)
+			return false;
+
+		GFxValue entry;
+		if (!menu->view->GetVariable(&entry, "_root.Menu_mc.inventoryLists.itemList.selectedEntry"))
+			return false;
+		if (!entry.IsObject())
+			return false;
+
+		GFxValue fidVal;
+		if (!entry.GetMember("formId", &fidVal) || !fidVal.IsNumber())
+			return false;
+
+		const UInt32 fid = (UInt32)fidVal.GetNumber();
+		TESForm *f = TESForm::LookupByID(fid);
+		if (!f)
+			return false;
+
+		outForm = f;
+		TESValueForm *vf = DYNAMIC_CAST<TESValueForm *>(f);
+		outVal = vf ? (SInt32)vf->value : 0;
+		return true;
+	}
+
+	static bool IsBlockingMenuOpen(MenuManager *mm)
+	{
+		if (!mm)
+			return true;
+		UIStringHolder *h = UIStringHolder::GetSingleton();
+		if (!h)
+			return false;
+		return mm->IsMenuOpen(h->mainMenu) ||
+			mm->IsMenuOpen(h->loadingMenu) ||
+			mm->IsMenuOpen(h->console) ||
+			mm->IsMenuOpen(h->journalMenu) ||
+			mm->IsMenuOpen(h->mapMenu) ||
+			mm->IsMenuOpen(h->tweenMenu);
 	}
 
 	static bool BuildAndShowComparison()
 	{
+		MenuManager *mm = MenuManager::GetSingleton();
+		if (!mm || IsBlockingMenuOpen(mm))
+			return false;
+
 		TESForm *selForm = nullptr;
 		SInt32 val = 0;
-		double wt = 0.0;
-		bool ench = false;
 		const char *nm = nullptr;
-		CEBridge::SelectedItem blItem;
+		int ox = g_cfg.iOutMenuOffsetX;
+		int oy = g_cfg.iOutMenuOffsetY;
 
-		// 1) Primeiro tenta o item selecionado no Better Looting (QuickLoot)
-		if (g_cfg.bUseBetterLooting && CEBridge::GetSelectedLootItem(blItem))
+		// 1) Em menus do SkyUI / jogo (Inventory, Container, Barter, Gift)
+		if (g_cfg.bInMenuEnabled)
+		{
+			static const char *kMenus[4] = { "InventoryMenu", "ContainerMenu", "BarterMenu", "GiftMenu" };
+			for (int i = 0; i < 4; ++i)
+			{
+				if (TryReadSelectedFromItemMenu(kMenus[i], selForm, val))
+				{
+					ox = g_cfg.iInMenuOffsetX;
+					oy = g_cfg.iInMenuOffsetY;
+					break;
+				}
+			}
+		}
+
+		// 2) QuickLoot (Better Looting)
+		CEBridge::SelectedItem blItem;
+		if (!selForm && g_cfg.bUseBetterLooting && CEBridge::GetSelectedLootItem(blItem))
 		{
 			selForm = TESForm::LookupByID(blItem.formID);
-			val     = blItem.value;
-			wt      = blItem.weight;
-			ench    = blItem.isEnchanted;
-			nm      = blItem.name;
+			val = blItem.value;
+			nm = blItem.name;
+			ox = g_cfg.iBLOffsetX;
+			oy = g_cfg.iBLOffsetY;
 		}
-		// 2) Senao, tenta o item sob a mira no mundo
-		else if (g_cfg.bOutOfMenuEnabled)
+
+		// 3) Fora de menus (mira no mundo)
+		if (!selForm && g_cfg.bOutOfMenuEnabled && mm->numPauseGame == 0)
 		{
 			CrosshairRefHandleHolder *holder = CrosshairRefHandleHolder::GetSingleton();
 			if (holder && holder->CrosshairRefHandle() != g_invalidRefHandle)
@@ -208,9 +385,7 @@ namespace CECore
 				{
 					selForm = refPtr->baseForm;
 					TESValueForm *vf = DYNAMIC_CAST<TESValueForm *>(selForm);
-					TESWeightForm *wf = DYNAMIC_CAST<TESWeightForm *>(selForm);
-					if (vf) val = (SInt32)vf->value;
-					if (wf) wt = (double)wf->weight;
+					val = vf ? (SInt32)vf->value : 0;
 					nm = refPtr->GetReferenceName();
 				}
 			}
@@ -219,51 +394,46 @@ namespace CECore
 		if (!selForm || (!selForm->IsWeapon() && !selForm->IsArmor()))
 			return false;
 
-		TESForm *eqForm = FindEquippedMatch(selForm);
+		Actor *actor = g_thePlayer;
+		if (!actor)
+			return false;
 
-		CEItemCardData selCard, eqCard;
-		FillCard(selCard, selForm, val, wt, ench, false, nm);
+		CEItemDetails sel;
+		FillDetails(sel, selForm, val, nm, nullptr);
 
-		if (eqForm)
-		{
-			SInt32 eqVal = 0;
-			double eqWt = 0.0;
-			TESValueForm *vf = DYNAMIC_CAST<TESValueForm *>(eqForm);
-			TESWeightForm *wf = DYNAMIC_CAST<TESWeightForm *>(eqForm);
-			if (vf) eqVal = (SInt32)vf->value;
-			if (wf) eqWt = (double)wf->weight;
-			FillCard(eqCard, eqForm, eqVal, eqWt, false, true, nullptr);
+		std::vector<CEItemDetails> equipped;
+		GatherEquipped(actor, selForm, equipped);
 
-			char cmp[64];
-			if (selForm->IsWeapon() && eqForm->IsWeapon())
-			{
-				const int diff = (int)static_cast<TESObjectWEAP *>(selForm)->attackDamage
-					- (int)static_cast<TESObjectWEAP *>(eqForm)->attackDamage;
-				sprintf_s(cmp, "DMG %+d vs equipped", diff);
-				selCard.compareLine = cmp;
-			}
-			else if (selForm->IsArmor() && eqForm->IsArmor())
-			{
-				const int diff = (int)(static_cast<TESObjectARMO *>(selForm)->armorValTimes100 / 100)
-					- (int)(static_cast<TESObjectARMO *>(eqForm)->armorValTimes100 / 100);
-				sprintf_s(cmp, "AR %+d vs equipped", diff);
-				selCard.compareLine = cmp;
-			}
-		}
-
-		CompareEquipmentMenuLE::ShowComparison(selCard, eqCard, g_cfg.iScale, g_cfg.iBgAlpha);
+		const char *actorName = actor->GetReferenceName();
+		CompareEquipmentMenuLE::ShowComparison(
+			(actorName && actorName[0]) ? actorName : "Player",
+			sel, equipped, ox, oy, g_cfg.iScale, g_cfg.iBgAlpha, g_cfg.iLayout, g_cfg.iMaxRows);
 		return true;
+	}
+
+	static bool IsPadButtonDown(int mask)
+	{
+		if (mask == 0)
+			return false;
+		XINPUT_STATE st;
+		if (XInputGetState(0, &st) != ERROR_SUCCESS)
+			return false;
+		return (st.Gamepad.wButtons & (WORD)mask) != 0;
 	}
 
 	static DWORD WINAPI PollThread(LPVOID)
 	{
 		bool wasDown = false;
+		DWORD downTime = 0;
+		bool reloadDone = false;
 		FILETIME lastWrite = { 0, 0 };
 		DWORD lastIniCheck = 0;
+
 		while (true)
 		{
 			Sleep(40);
 			const DWORD now = GetTickCount();
+
 			if (now - lastIniCheck > 1000)
 			{
 				lastIniCheck = now;
@@ -279,11 +449,16 @@ namespace CECore
 					}
 				}
 			}
+
 			if (!g_cfg.bEnabled)
+			{
+				if (CompareEquipmentMenuLE::IsShowing())
+					CompareEquipmentMenuLE::Hide();
 				continue;
+			}
 
 			MenuManager *mm = MenuManager::GetSingleton();
-			if (!mm || mm->numPauseGame > 0)
+			if (IsBlockingMenuOpen(mm))
 			{
 				if (CompareEquipmentMenuLE::IsShowing())
 					CompareEquipmentMenuLE::Hide();
@@ -291,13 +466,20 @@ namespace CECore
 				continue;
 			}
 
-			const bool isDown = (GetAsyncKeyState(g_cfg.iCompareKeyVK) & 0x8000) != 0;
+			const bool isDown = ((GetAsyncKeyState(g_cfg.iCompareKeyVK) & 0x8000) != 0) || IsPadButtonDown(g_cfg.iPadMask);
 			if (isDown && !wasDown)
 			{
+				downTime = now;
+				reloadDone = false;
 				if (CompareEquipmentMenuLE::IsShowing())
 					CompareEquipmentMenuLE::Hide();
 				else
 					BuildAndShowComparison();
+			}
+			else if (isDown && wasDown && !reloadDone && g_cfg.iReloadHoldMs > 0 && (now - downTime) >= (DWORD)g_cfg.iReloadHoldMs)
+			{
+				reloadDone = true;
+				LoadConfig();
 			}
 			else if (!isDown && wasDown && !g_cfg.bToggleMode && CompareEquipmentMenuLE::IsShowing())
 			{
