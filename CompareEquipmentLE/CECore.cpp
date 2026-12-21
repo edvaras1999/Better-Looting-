@@ -485,6 +485,25 @@ namespace CECore
 					return;
 			}
 
+			// Evitar duplicacao: verificar se ja existe botao "Compare" no painel do SkyUI
+			GFxValue btnArr;
+			std::string arrPath = std::string(bpPath) + ".buttons";
+			if (menu->view->GetVariable(&btnArr, arrPath.c_str()) && btnArr.IsArray())
+			{
+				const UInt32 len = btnArr.GetArraySize();
+				for (UInt32 bi = 0; bi < len; ++bi)
+				{
+					GFxValue existing, txt;
+					if (btnArr.GetElement(bi, &existing) && existing.IsObject() &&
+						existing.GetMember("text", &txt) && txt.IsString() &&
+						strcmp(txt.GetString(), "Compare") == 0)
+					{
+						s_buttonShown = true;
+						return;
+					}
+				}
+			}
+
 			const UINT sc = MapVirtualKeyA((UINT)g_cfg.iCompareKeyVK, MAPVK_VK_TO_VSC);
 			GFxValue ctrl;
 			menu->view->CreateObject(&ctrl);
@@ -502,10 +521,6 @@ namespace CECore
 				menu->view->Invoke(updPath.c_str(), nullptr, nullptr, 0);
 				s_buttonShown = true;
 			}
-		}
-		else if (!isComparable && s_buttonShown)
-		{
-			s_buttonShown = false;
 		}
 	}
 

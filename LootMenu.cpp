@@ -808,35 +808,50 @@ void LootMenu::CheckProximity()
 // mesmo alvo e nao ha nenhum menu a pausar o jogo.
 void LootMenu::HealVisibility()
 {
-	BSSpinLockGuard guard(ms_lock);
-
-	if (!m_containerRef || !m_targetRef || !view || view->GetVisible())
-		return;
-
 	MenuManager *mm = MenuManager::GetSingleton();
 	if (!mm || mm->numPauseGame > 0 || mm->numStopCrosshairUpdate > 0)
 		return;
 
 	CrosshairRefHandleHolder *holder = CrosshairRefHandleHolder::GetSingleton();
-	if (!holder)
-		return;
-
-	const RefHandle handle = holder->CrosshairRefHandle();
-	if (handle == g_invalidRefHandle)
-		return;
-
+	TESObjectREFR *current = nullptr;
 	TESObjectREFRPtr refPtr;
-	if (!TESObjectREFR::LookupByHandle(handle, refPtr))
+	if (holder)
+	{
+		const RefHandle handle = holder->CrosshairRefHandle();
+		if (handle != g_invalidRefHandle && TESObjectREFR::LookupByHandle(handle, refPtr))
+			current = refPtr;
+	}
+
+	// Caso 1: a janela fechou (ou nunca abriu), mas a mira esta sobre um alvo valido -> reabrir
+	bool needOpen = false;
+	{
+		BSSpinLockGuard guard(ms_lock);
+		if (!m_containerRef || !m_targetRef)
+			needOpen = (current && CanOpen(current));
+	}
+	if (needOpen)
+	{
+		Open(current);
+		if (Settings::bHLDebug)
+			_MESSAGE("Mira: janela fechada com mira em %08X; a reabrir", current->formID);
+		return;
+	}
+
+	// Caso 2: a janela esta aberta mas escondida -> voltar a mostrar se a mira estiver no alvo ou se estiver perto
+	BSSpinLockGuard guard(ms_lock);
+	if (!m_containerRef || !m_targetRef || !view || view->GetVisible())
 		return;
 
-	TESObjectREFR *current = refPtr;
-	if (current != m_targetRef)
+	const bool aimingTarget = (current && current == m_targetRef);
+	const bool nearTarget = (Settings::bKeepOpenNear && !current && IsNearTarget());
+	if (!aimingTarget && !nearTarget)
 		return;
 
 	view->SetVisible(true);
 
 	if (Settings::bHLDebug)
-		_MESSAGE("Mira: a janela estava escondida com a mira ainda no alvo %08X; voltou a mostrar", current->formID);
+		_MESSAGE("Mira: janela escondida (%s) no alvo %08X; voltou a mostrar",
+			aimingTarget ? "mira" : "perto", m_targetRef->formID);
 }
 
 

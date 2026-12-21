@@ -102,52 +102,68 @@ namespace
 		view->SetVariable(name, v);
 	}
 
+	static void SetBothStr(GFxMovieView *view, const char *ceName, const char *asName, const char *val)
+	{
+		SetSwfVarStr(view, ceName, val);
+		SetSwfVarStr(view, asName, val);
+	}
+
+	static void SetBothNum(GFxMovieView *view, const char *ceName, const char *asName, double val)
+	{
+		SetSwfVarNum(view, ceName, val);
+		SetSwfVarNum(view, asName, val);
+	}
+
 	static void PushConfigVars(GFxMovieView *view, const PendingState &st)
 	{
-		SetSwfVarStr(view, "_root.ce_comparingTo", "COMPARING TO");
-		SetSwfVarStr(view, "_root.ce_equippedTo", "EQUIPPED ON");
-		SetSwfVarStr(view, "_root.ce_damageLabelText", "DMG");
-		SetSwfVarStr(view, "_root.ce_critLabelText", "CRIT");
-		SetSwfVarStr(view, "_root.ce_noneText", "None");
-		SetSwfVarStr(view, "_root.ce_armorTypeLabelText", "Type");
-		SetSwfVarStr(view, "_root.ce_armorRatingLabelText", "Armor");
-		SetSwfVarStr(view, "_root.ce_goldLabelText", "Value");
-		SetSwfVarStr(view, "_root.ce_effectsLabelText", "Effects");
-		SetSwfVarStr(view, "_root.ce_slotsLabelText", "Slots");
-		SetSwfVarStr(view, "_root.ce_speedLabelText", "Speed");
-		SetSwfVarStr(view, "_root.ce_reachLabelText", "Reach");
-		SetSwfVarStr(view, "_root.ce_staggerLabelText", "Stagger");
-		SetSwfVarStr(view, "_root.ce_notApplicable", "-");
-		SetSwfVarStr(view, "_root.ce_buttonCompareText", "Compare");
-		SetSwfVarStr(view, "_root.ce_keyText", "V");
-		SetSwfVarStr(view, "_root.ce_keyInfo", "");
-		SetSwfVarStr(view, "_root.ce_totalKey", "Total");
-		SetSwfVarStr(view, "_root.ce_averageKey", "Avg");
-		SetSwfVarStr(view, "_root.ce_maxKey", "Max");
+		// CompareEquipment_script.as le de _parent.ce_*; como aqui o SWF esta em _root,
+		// escrevemos tanto _root.ce_* como as variaveis globais reais usadas pelas funcoes AS2.
+		SetBothStr(view, "_root.ce_comparingTo", "_root.comparingTo", "COMPARING TO");
+		SetBothStr(view, "_root.ce_equippedTo", "_root.equippedTo", "EQUIPPED ON");
+		SetBothStr(view, "_root.ce_damageLabelText", "_root.damageLabelText", "DMG");
+		SetBothStr(view, "_root.ce_critLabelText", "_root.critLabelText", "CRIT");
+		SetBothStr(view, "_root.ce_noneText", "_root.noneText", "None");
+		SetBothStr(view, "_root.ce_armorTypeLabelText", "_root.armorTypeLabelText", "Type");
+		SetBothStr(view, "_root.ce_armorRatingLabelText", "_root.armorRatingLabelText", "Armor");
+		SetBothStr(view, "_root.ce_goldLabelText", "_root.goldLabelText", "Value");
+		SetBothStr(view, "_root.ce_effectsLabelText", "_root.effectsLabelText", "Effects");
+		SetBothStr(view, "_root.ce_slotsLabelText", "_root.slotsLabelText", "Slots");
+		SetBothStr(view, "_root.ce_speedLabelText", "_root.speedLabelText", "Speed");
+		SetBothStr(view, "_root.ce_reachLabelText", "_root.reachLabelText", "Reach");
+		SetBothStr(view, "_root.ce_staggerLabelText", "_root.staggerLabelText", "Stagger");
+		SetBothStr(view, "_root.ce_notApplicable", "_root.notApplicable", "-");
+		SetBothStr(view, "_root.ce_buttonCompareText", "_root.buttonCompareText", "Compare");
+		SetBothStr(view, "_root.ce_keyText", "_root.keyText", "V");
+		SetBothStr(view, "_root.ce_keyInfo", "_root.keyInfo", "");
+		SetBothStr(view, "_root.ce_totalKey", "_root.totalKey", "Total");
+		SetBothStr(view, "_root.ce_averageKey", "_root.averageKey", "Avg");
+		SetBothStr(view, "_root.ce_maxKey", "_root.maxKey", "Max");
 
-		SetSwfVarStr(view, "_root.ce_betterWrapperStart", "<font color='#66FF66'>(+");
-		SetSwfVarStr(view, "_root.ce_betterWrapperEnd", ")</font>");
-		SetSwfVarStr(view, "_root.ce_worseWrapperStart", "<font color='#FF5555'>(");
-		SetSwfVarStr(view, "_root.ce_worseWrapperEnd", ")</font>");
-		SetSwfVarStr(view, "_root.ce_normalWrapperStart", "<font color='#FFFFFF'>");
-		SetSwfVarStr(view, "_root.ce_normalWrapperEnd", "</font>");
-		SetSwfVarStr(view, "_root.ce_diffTypeWrapperStart", "<font color='#FFD700'>");
-		SetSwfVarStr(view, "_root.ce_diffTypeWrapperEnd", "</font>");
+		SetBothStr(view, "_root.ce_betterWrapperStart", "_root.betterWrapperStart", "<font color='#66FF66'>(+");
+		SetBothStr(view, "_root.ce_betterWrapperEnd", "_root.betterWrapperEnd", ")</font>");
+		SetBothStr(view, "_root.ce_worseWrapperStart", "_root.worseWrapperStart", "<font color='#FF5555'>(");
+		SetBothStr(view, "_root.ce_worseWrapperEnd", "_root.worseWrapperEnd", ")</font>");
+		SetBothStr(view, "_root.ce_normalWrapperStart", "_root.normalWrapperStart", "<font color='#FFFFFF'>");
+		SetBothStr(view, "_root.ce_normalWrapperEnd", "_root.normalWrapperEnd", "</font>");
+		SetBothStr(view, "_root.ce_diffTypeWrapperStart", "_root.diffTypeWrapperStart", "<font color='#FFD700'>");
+		SetBothStr(view, "_root.ce_diffTypeWrapperEnd", "_root.diffTypeWrapperEnd", "</font>");
 
-		SetSwfVarNum(view, "_root.ce_diffOffset", 6.0);
-		SetSwfVarNum(view, "_root.ce_valueOffset", 4.0);
-		SetSwfVarNum(view, "_root.ce_columnTwoOffset", 140.0);
-		SetSwfVarNum(view, "_root.ce_SPACING_FROM_SELECTED", 8.0);
-		SetSwfVarNum(view, "_root.ce_SPACING_BETWEEN_EQUIPPED_X", 6.0);
-		SetSwfVarNum(view, "_root.ce_SPACING_BETWEEN_EQUIPPED_Y", 6.0);
-		SetSwfVarNum(view, "_root.ce_layout", (double)st.layout);
-		SetSwfVarNum(view, "_root.ce_SCROLL_SPEED", 100.0);
-		SetSwfVarNum(view, "_root.ce_SCROLL_DELAY", 2.5);
-		SetSwfVarNum(view, "_root.ce_alpha", (double)st.bgAlpha);
-		SetSwfVarNum(view, "_root.ce_scale", (double)st.scale);
-		SetSwfVarNum(view, "_root.ce_maxRows", (double)st.maxRows);
+		SetBothNum(view, "_root.ce_diffOffset", "_root.diffOffset", 6.0);
+		SetBothNum(view, "_root.ce_valueOffset", "_root.valueOffset", 4.0);
+		SetBothNum(view, "_root.ce_columnTwoOffset", "_root.columnTwoOffset", 140.0);
+		SetBothNum(view, "_root.ce_SPACING_FROM_SELECTED", "_root.spacingFromSelected", 5.0);
+		SetBothNum(view, "_root.ce_SPACING_BETWEEN_EQUIPPED_X", "_root.spacingBetweenEquippedX", 5.0);
+		SetBothNum(view, "_root.ce_SPACING_BETWEEN_EQUIPPED_Y", "_root.spacingBetweenEquippedY", 5.0);
+		SetBothNum(view, "_root.ce_layout", "_root.layout", (double)st.layout);
+		SetBothNum(view, "_root.ce_SCROLL_SPEED", "_root.SCROLL_SPEED", 100.0);
+		SetBothNum(view, "_root.ce_SCROLL_DELAY", "_root.SCROLL_DELAY", 2.5);
+		SetBothNum(view, "_root.ce_alpha", "_root.ALPHA", (double)st.bgAlpha);
+		SetBothNum(view, "_root.ce_scale", "_root.scale", (double)st.scale);
+		SetBothNum(view, "_root.ce_maxRows", "_root.maxRows", (double)st.maxRows);
 
-		view->Invoke("_root.getVariables", nullptr, nullptr, 0);
+		SetSwfVarNum(view, "_root.ce_assets._xscale", (double)st.scale);
+		SetSwfVarNum(view, "_root.ce_assets._yscale", (double)st.scale);
+		SetSwfVarNum(view, "_root.ce_assets.SelectedItemCard.Background._alpha", (double)st.bgAlpha);
 	}
 
 	static void MakeEntryObj(GFxMovieView *view, GFxValue &obj, const CEItemDetails &d)
@@ -303,6 +319,14 @@ void CompareEquipmentMenuLE::UI_Apply()
 		return;
 	}
 
+	GFxValue ceAssets;
+	if (!view->GetVariable(&ceAssets, "_root.ce_assets") || !ceAssets.IsObject())
+	{
+		_MESSAGE("CompareEquipmentLE: AVISO _root.ce_assets ainda nao carregou (CompareEquipment_assets.swf)");
+		CEBridge::SetCompareActive(false);
+		return;
+	}
+
 	PushConfigVars(view, st);
 	view->Invoke("_root.reset", nullptr, nullptr, 0);
 
@@ -421,6 +445,8 @@ void CompareEquipmentMenuLE::UI_Apply()
 
 	const bool showOk = view->Invoke("_root.showMenu", nullptr, nullptr, 0);
 	_MESSAGE("CompareEquipmentLE: showMenu item='%s' eq=%u ok=%d", st.selected.name.c_str(), (unsigned)st.equipped.size(), showOk ? 1 : 0);
+	SetSwfVarNum(view, "_root.ce_assets._xscale", (double)st.scale);
+	SetSwfVarNum(view, "_root.ce_assets._yscale", (double)st.scale);
 	view->SetVisible(true);
 	CEBridge::SetCompareActive(true);
 }
