@@ -704,6 +704,7 @@ bool LootMenu::Open(TESObjectREFR *a_ref)
 	if (IsOpen() && m_targetRef == a_ref)
 	{
 		view->SetVisible(true);
+		InvokeScaleform_SetIndex();
 		return true;
 	}
 
@@ -848,6 +849,7 @@ void LootMenu::HealVisibility()
 		return;
 
 	view->SetVisible(true);
+	InvokeScaleform_SetIndex();
 
 	if (Settings::bHLDebug)
 		_MESSAGE("Mira: janela escondida (%s) no alvo %08X; voltou a mostrar",
@@ -2004,6 +2006,10 @@ void LootMenu::UI_Close(GFxMovieView *a_view)
 {
 	BSSpinLockGuard guard(ms_lock);
 
+	// Evita corrida: se o menu ja foi reaberto antes deste UI_Close correr, nao esconder nem limpar o DetailsCard
+	if (m_containerRef != nullptr)
+		return;
+
 	GFxValue hidden(false);
 	a_view->SetVariable("_root.lootMenu._visible", hidden);
 	DetailsCardMenu::Clear();
@@ -2013,6 +2019,12 @@ void LootMenu::UI_Close(GFxMovieView *a_view)
 void LootMenu::UI_SetIndex(GFxMovieView *a_view)
 {
 	BSSpinLockGuard guard(ms_lock);
+
+	if (!m_containerRef)
+		return;
+
+	GFxValue shown(true);
+	a_view->SetVariable("_root.lootMenu._visible", shown);
 
 	GFxValue index = (double)m_selectedIndex;
 	a_view->SetVariable("_root.lootMenu.itemList.selectedIndex", index);

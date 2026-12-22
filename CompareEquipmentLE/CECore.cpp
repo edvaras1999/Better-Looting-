@@ -429,11 +429,19 @@ namespace CECore
 		return (st.Gamepad.wButtons & (WORD)mask) != 0;
 	}
 
-	static void UpdateSkyUIButtonPrompt(MenuManager *mm)
+	// =====================================================================
+	// Acesso ao Scaleform (GFxMovieView) APENAS na thread de UI via UIDelegate!
+	// Chamar GetVariable/CreateObject/Invoke a partir de PollThread causa CDT.
+	// =====================================================================
+	static LONG s_promptTaskPending = 0;
+	static LONG s_compareTaskPending = 0;
+
+	static void UpdateSkyUIButtonPrompt_UI()
 	{
 		static std::string s_lastMenu;
 		static bool s_buttonShown = false;
 
+		MenuManager *mm = MenuManager::GetSingleton();
 		if (!g_cfg.bEnabled || !g_cfg.bInMenuEnabled || !mm)
 		{
 			s_lastMenu.clear();
@@ -463,65 +471,101 @@ namespace CECore
 		if (!menu || !menu->view)
 			return;
 
-		TESForm *selForm = nullptr;
-		SInt32 dummyVal = 0;
-		const bool isComparable = TryReadSelectedFromItemMenu(activeName, selForm, dummyVal) &&
-			selForm && (selForm->IsWeapon() || selForm->IsArmor());
-
 		if (s_lastMenu != activeName)
 		{
 			s_lastMenu = activeName;
 			s_buttonShown = false;
 		}
 
-		if (isComparable && !s_buttonShown)
-		{
-			GFxValue bp;
-			const char *bpPath = "_root.Menu_mc.bottomBar.buttonPanel";
-			if (!menu->view->GetVariable(&bp, bpPath) || !bp.IsObject())
-			{
-				bpPath = "_root.Menu_mc.bottomBar_mc.buttonPanel";
-				if (!menu->view->GetVariable(&bp, bpPath) || !bp.IsObject())
-					return;
-			}
+		if (s_buttonShown)
+			return;
 
-			// Evitar duplicacao: verificar se ja existe botao "Compare" no painel do SkyUI
-			GFxValue btnArr;
-			std::string arrPath = std::string(bpPath) + ".buttons";
-			if (menu->view->GetVariable(&btnArr, arrPath.c_str()) && btnArr.IsArray())
+		GFxValue bp;
+		const char *bpPath = "_root.Menu_mc.bottomBar.buttonPanel";
+		if (!menu->view->GetVariable(&bp, bpPath) || !bp.IsObject())
+		{
+			bpPath = "_root.Menu_mc.bottomBar_mc.buttonPanel";
+			if (!menu->view->GetVariable(&bp, bpPath) || !bp.IsObject())
+				return;
+		}
+
+		// Evitar duplicacao: verificar se ja existe botao "Compare"
+		GFxValue btnArr;
+		std::string arrPath = std::string(bpPath) + ".buttons";
+		if (menu->view->GetVariable(&btnArr, arrPath.c_str()) && btnArr.IsArray())
+		{
+			const UInt32 len = btnArr.GetArraySize();
+			for (UInt32 bi = 0; bi < len; ++bi)
 			{
-				const UInt32 len = btnArr.GetArraySize();
-				for (UInt32 bi = 0; bi < len; ++bi)
+				GFxValue existing, txt;
+				if (btnArr.GetElement(bi, &existing) && existing.IsObject() &&
+					existing.GetMember("text", &txt) && txt.IsString() &&
+					strcmp(txt.GetString(), "Compare") == 0)
 				{
-					GFxValue existing, txt;
-					if (btnArr.GetElement(bi, &existing) && existing.IsObject() &&
-						existing.GetMember("text", &txt) && txt.IsString() &&
-						strcmp(txt.GetString(), "Compare") == 0)
-					{
-						s_buttonShown = true;
-						return;
-					}
+					s_buttonShown = true;
+					return;
 				}
 			}
-
-			const UINT sc = MapVirtualKeyA((UINT)g_cfg.iCompareKeyVK, MAPVK_VK_TO_VSC);
-			GFxValue ctrl;
-			menu->view->CreateObject(&ctrl);
-			ctrl.SetMember("keyCode", GFxValue((double)(sc ? sc : 47)));
-
-			GFxValue btn;
-			menu->view->CreateObject(&btn);
-			btn.SetMember("text", GFxValue("Compare"));
-			btn.SetMember("controls", ctrl);
-
-			std::string addPath = std::string(bpPath) + ".addButton";
-			std::string updPath = std::string(bpPath) + ".updateButtons";
-			if (menu->view->Invoke(addPath.c_str(), nullptr, &btn, 1))
-			{
-				menu->view->Invoke(updPath.c_str(), nullptr, nullptr, 0);
-				s_buttonShown = true;
-			}
 		}
+
+		const UINT sc = MapVirtualKeyA((UINT)g_cfg.iCompareKeyVK, MAPVK_VK_TO_VSC);
+		GFxValue ctrl;
+		menu->view->CreateObject(&ctrl);
+		ctrl.SetMember("keyCode", GFxValue((double)(sc ? sc : 47)));
+
+		GFxValue btn;
+		menu->view->CreateObject(&btn);
+		btn.SetMember("text", GFxValue("Compare"));
+		btn.SetMember("controls", ctrl);
+
+		std::string addPath = std::string(bpPath) + ".addButton";
+		std::string updPath = std::string(bpPath) + ".updateButtons";
+		if (menu->view->Invoke(addPath.c_str(), nullptr, &btn, 1))
+		{
+			menu->view->Invoke(updPath.c_str(), nullptr, nullptr, 0);
+			s_buttonShown = true;
+			_MESSAGE("CompareEquipmentLE: botao [Compare] adicionado a %s", activeName);
+		}
+	}
+
+	class PromptUITask : public UIDelegate
+	{
+	public:
+		virtual void Run() override
+		{
+			InterlockedExchange(&s_promptTaskPending, 0);
+			UpdateSkyUIButtonPrompt_UI();
+		}
+		virtual void Dispose() override { delete this; }
+	};
+
+	class CompareActionUITask : public UIDelegate
+	{
+	public:
+		virtual void Run() override
+		{
+			InterlockedExchange(&s_compareTaskPending, 0);
+			if (CompareEquipmentMenuLE::IsShowing())
+				CompareEquipmentMenuLE::Hide();
+			else if (!BuildAndShowComparison())
+				_MESSAGE("CompareEquipmentLE: tecla %d premida, mas nenhum item arma/armadura selecionado", g_cfg.iCompareKeyVK);
+		}
+		virtual void Dispose() override { delete this; }
+	};
+
+	static void QueueUITaskSafe(UIDelegate *taskObj)
+	{
+		const SKSEPlugin *plugin = SKSEPlugin::GetSingleton();
+		if (!plugin)
+		{
+			delete taskObj;
+			return;
+		}
+		const SKSETaskInterface *task = plugin->GetInterface(SKSETaskInterface::Version_2);
+		if (task)
+			task->AddUITask(taskObj);
+		else
+			delete taskObj;
 	}
 
 	static DWORD WINAPI PollThread(LPVOID)
@@ -531,6 +575,7 @@ namespace CECore
 		bool reloadDone = false;
 		FILETIME lastWrite = { 0, 0 };
 		DWORD lastIniCheck = 0;
+		DWORD lastPromptCheck = 0;
 
 		while (true)
 		{
@@ -569,11 +614,12 @@ namespace CECore
 				continue;
 			}
 
-			static DWORD s_lastPromptTick = 0;
-			if (now - s_lastPromptTick > 250)
+			// Agendar atualizacao do botao SkyUI na thread de UI (sem tocar em GFxMovieView aqui!)
+			if (now - lastPromptCheck > 300)
 			{
-				s_lastPromptTick = now;
-				UpdateSkyUIButtonPrompt(mm);
+				lastPromptCheck = now;
+				if (InterlockedCompareExchange(&s_promptTaskPending, 1, 0) == 0)
+					QueueUITaskSafe(new PromptUITask());
 			}
 
 			const bool isDown = ((GetAsyncKeyState(g_cfg.iCompareKeyVK) & 0x8000) != 0) || IsPadButtonDown(g_cfg.iPadMask);
@@ -581,10 +627,8 @@ namespace CECore
 			{
 				downTime = now;
 				reloadDone = false;
-				if (CompareEquipmentMenuLE::IsShowing())
-					CompareEquipmentMenuLE::Hide();
-				else if (!BuildAndShowComparison())
-					_MESSAGE("CompareEquipmentLE: tecla %d premida, mas nenhum item arma/armadura selecionado", g_cfg.iCompareKeyVK);
+				if (InterlockedCompareExchange(&s_compareTaskPending, 1, 0) == 0)
+					QueueUITaskSafe(new CompareActionUITask());
 			}
 			else if (isDown && wasDown && !reloadDone && g_cfg.iReloadHoldMs > 0 && (now - downTime) >= (DWORD)g_cfg.iReloadHoldMs)
 			{
