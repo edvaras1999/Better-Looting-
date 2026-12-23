@@ -1729,6 +1729,7 @@ void LootMenu::UI_Open(GFxMovieView *a_view)
 			}
 		}
 
+		double textRowColor = rowColor;
 		if (isPickpocket && Settings::bShowPickpocketChance)
 		{
 			// estimativa inspirada na formula base do Skyrim LE (0..90%)
@@ -1739,9 +1740,16 @@ void LootMenu::UI_Open(GFxMovieView *a_view)
 			if (chance > 90.0) chance = 90.0;
 			const int pct = (int)(chance + 0.5);
 
-			// O SWF renderiza displayName como texto simples (nao htmlText),
-			// por isso nao colocamos tags <font> que apareceriam literalmente.
-			// A cor da linha/icone continua reservada para valor/classe do item.
+			// 2 cores independentes no SWF atual:
+			// - icone mantem a cor da classe/valor do item (iconColor)
+			// - texto + % reflete o risco de roubo (verde / amarelo / vermelho)
+			if (pct >= 70)
+				textRowColor = (double)0x66FF66;
+			else if (pct >= 40)
+				textRowColor = (double)0xFFD966;
+			else
+				textRowColor = (double)0xFF5555;
+
 			char ppBuf[512];
 			sprintf_s(ppBuf, "%s (%d%%)", rawItemName, pct);
 			displayStr = ppBuf;
@@ -1754,7 +1762,8 @@ void LootMenu::UI_Open(GFxMovieView *a_view)
 		GFxValue weight = itemData.GetWeight();
 		GFxValue stolen = itemData.IsStolen();
 		GFxValue iconLabel = itemData.GetIcon();
-		GFxValue colorVal = rowColor;
+		GFxValue iconColorVal = rowColor;
+		GFxValue textColorVal = textRowColor;
 		GFxValue processed = true;
 
 		GFxValue item;
@@ -1772,9 +1781,9 @@ void LootMenu::UI_Open(GFxMovieView *a_view)
 		item.SetMember("quest", GFxValue(itemData.IsQuestItem()));
 		item.SetMember("isQuest", GFxValue(itemData.IsQuestItem()));
 		item.SetMember("iconLabel", iconLabel);
-		item.SetMember("iconColor", colorVal);
-		item.SetMember("textColor", colorVal);
-		item.SetMember("textColorDefault", colorVal);
+		item.SetMember("iconColor", iconColorVal);
+		item.SetMember("textColor", textColorVal);
+		item.SetMember("textColorDefault", textColorVal);
 		item.SetMember("skyui_itemDataProcessed", processed);
 		if (form->Is(FormType::Book))
 		{

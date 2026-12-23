@@ -10,15 +10,13 @@
 #define WIN32_LEAN_AND_MEAN
 #include <Windows.h>
 #include <cstdio>
+#include <string>
 
 CompareEquipmentMenuLE *CompareEquipmentMenuLE::ms_pSingleton = nullptr;
 BSSpinLock              CompareEquipmentMenuLE::ms_lock;
 
 namespace
 {
-	const char kMenuName[] = "CompareEquipmentMenu";
-	const char kSwfName[]  = "CompareEquipment_script";
-
 	struct PendingState
 	{
 		bool                       show;
@@ -32,20 +30,201 @@ namespace
 		int                        layout;
 		int                        maxRows;
 
-		PendingState() : show(false), offsetX(450), offsetY(250), scale(100), bgAlpha(88), layout(0), maxRows(4) {}
+		PendingState() : show(false), offsetX(590), offsetY(250), scale(100), bgAlpha(88), layout(0), maxRows(4) {}
 	};
 
 	PendingState s_pending;
 	bool         s_isShowing = false;
+
+	// Host ativo (mesma tecnica comprovada no DetailsCard / ESDPlugin / CompareEquipment NG)
+	struct HostInfo
+	{
+		GFxMovieView *view;
+		std::string   menuName;
+		std::string   parentPath;   // "_root.Menu_mc" ou "_root"
+		std::string   holderPath;   // "<parentPath>.CEHolder"
+		HostInfo() : view(nullptr) {}
+	};
+
+	static bool ResolveActiveHost(HostInfo &out)
+	{
+		out = HostInfo();
+		MenuManager *mm = MenuManager::GetSingleton();
+		if (!mm)
+			return false;
+
+		static const char *kItemMenus[4] = { "InventoryMenu", "ContainerMenu", "BarterMenu", "GiftMenu" };
+		for (int i = 0; i < 4; ++i)
+		{
+			if (mm->IsMenuOpen(kItemMenus[i]))
+			{
+				IMenu *m = mm->GetMenu(kItemMenus[i]);
+				if (m && m->view)
+				{
+					out.view = m->view;
+					out.menuName = kItemMenus[i];
+					out.parentPath = "_root.Menu_mc";
+					out.holderPath = "_root.Menu_mc.CEHolder";
+					return true;
+				}
+			}
+		}
+
+		UIStringHolder *h = UIStringHolder::GetSingleton();
+		if (h && mm->IsMenuOpen(h->hudMenu))
+		{
+			IMenu *hud = mm->GetMenu(h->hudMenu);
+			if (hud && hud->view)
+			{
+				out.view = hud->view;
+				out.menuName = "HUDMenu";
+				out.parentPath = "_root";
+				out.holderPath = "_root.CEHolder";
+				return true;
+			}
+		}
+		return false;
+	}
+
+	static void SetSwfVarStr(GFxMovieView *view, const std::string &path, const char *val)
+	{
+		GFxValue v(val ? val : "");
+		view->SetVariable(path.c_str(), v);
+	}
+
+	static void SetSwfVarNum(GFxMovieView *view, const std::string &path, double val)
+	{
+		GFxValue v(val);
+		view->SetVariable(path.c_str(), v);
+	}
+
+	static void PushConfigVarsOnHost(const HostInfo &host, const PendingState &st)
+	{
+		const std::string p = host.parentPath + ".";
+		SetSwfVarStr(host.view, p + "ce_comparingTo", "COMPARING TO");
+		SetSwfVarStr(host.view, p + "ce_equippedTo", "EQUIPPED ON");
+		SetSwfVarStr(host.view, p + "ce_damageLabelText", "DMG");
+		SetSwfVarStr(host.view, p + "ce_critLabelText", "CRIT");
+		SetSwfVarStr(host.view, p + "ce_noneText", "None");
+		SetSwfVarStr(host.view, p + "ce_armorTypeLabelText", "Type");
+		SetSwfVarStr(host.view, p + "ce_armorRatingLabelText", "Armor");
+		SetSwfVarStr(host.view, p + "ce_goldLabelText", "Value");
+		SetSwfVarStr(host.view, p + "ce_effectsLabelText", "Effects");
+		SetSwfVarStr(host.view, p + "ce_slotsLabelText", "Slots");
+		SetSwfVarStr(host.view, p + "ce_speedLabelText", "Speed");
+		SetSwfVarStr(host.view, p + "ce_reachLabelText", "Reach");
+		SetSwfVarStr(host.view, p + "ce_staggerLabelText", "Stagger");
+		SetSwfVarStr(host.view, p + "ce_notApplicable", "-");
+		SetSwfVarStr(host.view, p + "ce_buttonCompareText", "Compare");
+		SetSwfVarStr(host.view, p + "ce_keyText", "V");
+		SetSwfVarStr(host.view, p + "ce_keyInfo", "");
+		SetSwfVarStr(host.view, p + "ce_totalKey", "Total");
+		SetSwfVarStr(host.view, p + "ce_averageKey", "Avg");
+		SetSwfVarStr(host.view, p + "ce_maxKey", "Max");
+		SetSwfVarStr(host.view, p + "ce_betterWrapperStart", "<font color='#66FF66'>(+");
+		SetSwfVarStr(host.view, p + "ce_betterWrapperEnd", ")</font>");
+		SetSwfVarStr(host.view, p + "ce_worseWrapperStart", "<font color='#FF5555'>(");
+		SetSwfVarStr(host.view, p + "ce_worseWrapperEnd", ")</font>");
+		SetSwfVarStr(host.view, p + "ce_normalWrapperStart", "<font color='#FFFFFF'>");
+		SetSwfVarStr(host.view, p + "ce_normalWrapperEnd", "</font>");
+		SetSwfVarStr(host.view, p + "ce_diffTypeWrapperStart", "<font color='#FFD700'>");
+		SetSwfVarStr(host.view, p + "ce_diffTypeWrapperEnd", "</font>");
+		SetSwfVarNum(host.view, p + "ce_diffOffset", 6.0);
+		SetSwfVarNum(host.view, p + "ce_valueOffset", 4.0);
+		SetSwfVarNum(host.view, p + "ce_columnTwoOffset", 140.0);
+		SetSwfVarNum(host.view, p + "ce_SPACING_FROM_SELECTED", 5.0);
+		SetSwfVarNum(host.view, p + "ce_SPACING_BETWEEN_EQUIPPED_X", 5.0);
+		SetSwfVarNum(host.view, p + "ce_SPACING_BETWEEN_EQUIPPED_Y", 5.0);
+		SetSwfVarNum(host.view, p + "ce_layout", (double)st.layout);
+		SetSwfVarNum(host.view, p + "ce_SCROLL_SPEED", 100.0);
+		SetSwfVarNum(host.view, p + "ce_SCROLL_DELAY", 2.5);
+		SetSwfVarNum(host.view, p + "ce_alpha", (double)st.bgAlpha);
+		SetSwfVarNum(host.view, p + "ce_scale", (double)st.scale);
+		SetSwfVarNum(host.view, p + "ce_maxRows", (double)st.maxRows);
+
+		host.view->Invoke((host.holderPath + ".getVariables").c_str(), nullptr, nullptr, 0);
+	}
+
+	static bool EnsureHolderLoaded(const HostInfo &host, const PendingState &st)
+	{
+		static GFxMovieView *s_lastView = nullptr;
+		static std::string   s_lastMenu;
+		static int           s_pathIdx = 0;
+		static bool          s_loaded = false;
+		static bool          s_failedAll = false;
+
+		if (host.view != s_lastView || host.menuName != s_lastMenu)
+		{
+			s_lastView = host.view;
+			s_lastMenu = host.menuName;
+			s_pathIdx = 0;
+			s_loaded = false;
+			s_failedAll = false;
+		}
+
+		static const char *kPaths[3] = {
+			"CompareEquipment_script.swf",
+			"Interface/CompareEquipment_script.swf",
+			"../CompareEquipment_script.swf"
+		};
+
+		GFxValue holder;
+		if (host.view->GetVariable(&holder, host.holderPath.c_str()) && holder.IsObject())
+		{
+			GFxValue fn;
+			if (holder.GetMember("showMenu", &fn) && fn.IsObject())
+			{
+				if (!s_loaded)
+				{
+					s_loaded = true;
+					_MESSAGE("CEHolder carregado em %s ('%s')", host.menuName.c_str(), kPaths[s_pathIdx < 3 ? s_pathIdx : 0]);
+				}
+				return true;
+			}
+			s_pathIdx++;
+			if (s_pathIdx >= 3)
+			{
+				if (!s_failedAll)
+				{
+					s_failedAll = true;
+					_MESSAGE("ERRO: CEHolder nao carregou em %s", host.menuName.c_str());
+				}
+				return false;
+			}
+		}
+
+		if (s_failedAll)
+			return false;
+
+		PushConfigVarsOnHost(host, st);
+
+		GFxValue createArgs[2];
+		createArgs[0] = GFxValue("CEHolder");
+		createArgs[1] = GFxValue(3999.0);
+		host.view->Invoke((host.parentPath + ".createEmptyMovieClip").c_str(), nullptr, createArgs, 2);
+
+		const char *path = kPaths[s_pathIdx];
+		_MESSAGE("CEHolder: a carregar '%s' em %s", path, host.menuName.c_str());
+		GFxValue loadArg(path);
+		host.view->Invoke((host.holderPath + ".loadMovie").c_str(), nullptr, &loadArg, 1);
+		return false;
+	}
+
+	static void MakeEntryObj(GFxMovieView *view, GFxValue &obj, const CEItemDetails &d)
+	{
+		view->CreateObject(&obj);
+		obj.SetMember("iconLabel", GFxValue(d.iconLabel.c_str()));
+		obj.SetMember("iconSource", GFxValue("skyui/icons_item_psychosteve.swf"));
+		obj.SetMember("iconColor", GFxValue((double)0xFFFFFF));
+	}
 
 	class CompareUITask : public UIDelegate
 	{
 	public:
 		virtual void Run() override
 		{
-			CompareEquipmentMenuLE *m = CompareEquipmentMenuLE::GetSingleton();
-			if (m)
-				m->UI_Apply();
+			static CompareEquipmentMenuLE s_host;
+			s_host.UI_Apply();
 		}
 		virtual void Dispose() override { delete this; }
 	};
@@ -59,134 +238,11 @@ namespace
 		if (task)
 			task->AddUITask(new CompareUITask());
 	}
-
-	class AutoOpenSink : public BSTEventSink<MenuOpenCloseEvent>
-	{
-	public:
-		EventResult ReceiveEvent(MenuOpenCloseEvent *evn, BSTEventSource<MenuOpenCloseEvent> *src) override
-		{
-			MenuManager *mm = MenuManager::GetSingleton();
-			UIStringHolder *holder = UIStringHolder::GetSingleton();
-			if (evn && holder && evn->menuName == holder->loadingMenu && !evn->opening)
-			{
-				if (CompareEquipmentMenuLE::GetSingleton() || CompareEquipmentMenuLE::SendRequestStart())
-				{
-					mm->BSTEventSource<MenuOpenCloseEvent>::RemoveEventSink(this);
-					delete this;
-				}
-			}
-			return kEvent_Continue;
-		}
-
-		static void Register()
-		{
-			MenuManager *mm = MenuManager::GetSingleton();
-			if (mm)
-			{
-				AutoOpenSink *sink = new AutoOpenSink();
-				if (sink)
-					mm->BSTEventSource<MenuOpenCloseEvent>::AddEventSink(sink);
-			}
-		}
-	};
-
-	static void SetSwfVarStr(GFxMovieView *view, const char *name, const char *val)
-	{
-		GFxValue v(val ? val : "");
-		view->SetVariable(name, v);
-	}
-
-	static void SetSwfVarNum(GFxMovieView *view, const char *name, double val)
-	{
-		GFxValue v(val);
-		view->SetVariable(name, v);
-	}
-
-	static void SetBothStr(GFxMovieView *view, const char *ceName, const char *asName, const char *val)
-	{
-		SetSwfVarStr(view, ceName, val);
-		SetSwfVarStr(view, asName, val);
-	}
-
-	static void SetBothNum(GFxMovieView *view, const char *ceName, const char *asName, double val)
-	{
-		SetSwfVarNum(view, ceName, val);
-		SetSwfVarNum(view, asName, val);
-	}
-
-	static void PushConfigVars(GFxMovieView *view, const PendingState &st)
-	{
-		// CompareEquipment_script.as le de _parent.ce_*; como aqui o SWF esta em _root,
-		// escrevemos tanto _root.ce_* como as variaveis globais reais usadas pelas funcoes AS2.
-		SetBothStr(view, "_root.ce_comparingTo", "_root.comparingTo", "COMPARING TO");
-		SetBothStr(view, "_root.ce_equippedTo", "_root.equippedTo", "EQUIPPED ON");
-		SetBothStr(view, "_root.ce_damageLabelText", "_root.damageLabelText", "DMG");
-		SetBothStr(view, "_root.ce_critLabelText", "_root.critLabelText", "CRIT");
-		SetBothStr(view, "_root.ce_noneText", "_root.noneText", "None");
-		SetBothStr(view, "_root.ce_armorTypeLabelText", "_root.armorTypeLabelText", "Type");
-		SetBothStr(view, "_root.ce_armorRatingLabelText", "_root.armorRatingLabelText", "Armor");
-		SetBothStr(view, "_root.ce_goldLabelText", "_root.goldLabelText", "Value");
-		SetBothStr(view, "_root.ce_effectsLabelText", "_root.effectsLabelText", "Effects");
-		SetBothStr(view, "_root.ce_slotsLabelText", "_root.slotsLabelText", "Slots");
-		SetBothStr(view, "_root.ce_speedLabelText", "_root.speedLabelText", "Speed");
-		SetBothStr(view, "_root.ce_reachLabelText", "_root.reachLabelText", "Reach");
-		SetBothStr(view, "_root.ce_staggerLabelText", "_root.staggerLabelText", "Stagger");
-		SetBothStr(view, "_root.ce_notApplicable", "_root.notApplicable", "-");
-		SetBothStr(view, "_root.ce_buttonCompareText", "_root.buttonCompareText", "Compare");
-		SetBothStr(view, "_root.ce_keyText", "_root.keyText", "V");
-		SetBothStr(view, "_root.ce_keyInfo", "_root.keyInfo", "");
-		SetBothStr(view, "_root.ce_totalKey", "_root.totalKey", "Total");
-		SetBothStr(view, "_root.ce_averageKey", "_root.averageKey", "Avg");
-		SetBothStr(view, "_root.ce_maxKey", "_root.maxKey", "Max");
-
-		SetBothStr(view, "_root.ce_betterWrapperStart", "_root.betterWrapperStart", "<font color='#66FF66'>(+");
-		SetBothStr(view, "_root.ce_betterWrapperEnd", "_root.betterWrapperEnd", ")</font>");
-		SetBothStr(view, "_root.ce_worseWrapperStart", "_root.worseWrapperStart", "<font color='#FF5555'>(");
-		SetBothStr(view, "_root.ce_worseWrapperEnd", "_root.worseWrapperEnd", ")</font>");
-		SetBothStr(view, "_root.ce_normalWrapperStart", "_root.normalWrapperStart", "<font color='#FFFFFF'>");
-		SetBothStr(view, "_root.ce_normalWrapperEnd", "_root.normalWrapperEnd", "</font>");
-		SetBothStr(view, "_root.ce_diffTypeWrapperStart", "_root.diffTypeWrapperStart", "<font color='#FFD700'>");
-		SetBothStr(view, "_root.ce_diffTypeWrapperEnd", "_root.diffTypeWrapperEnd", "</font>");
-
-		SetBothNum(view, "_root.ce_diffOffset", "_root.diffOffset", 6.0);
-		SetBothNum(view, "_root.ce_valueOffset", "_root.valueOffset", 4.0);
-		SetBothNum(view, "_root.ce_columnTwoOffset", "_root.columnTwoOffset", 140.0);
-		SetBothNum(view, "_root.ce_SPACING_FROM_SELECTED", "_root.spacingFromSelected", 5.0);
-		SetBothNum(view, "_root.ce_SPACING_BETWEEN_EQUIPPED_X", "_root.spacingBetweenEquippedX", 5.0);
-		SetBothNum(view, "_root.ce_SPACING_BETWEEN_EQUIPPED_Y", "_root.spacingBetweenEquippedY", 5.0);
-		SetBothNum(view, "_root.ce_layout", "_root.layout", (double)st.layout);
-		SetBothNum(view, "_root.ce_SCROLL_SPEED", "_root.SCROLL_SPEED", 100.0);
-		SetBothNum(view, "_root.ce_SCROLL_DELAY", "_root.SCROLL_DELAY", 2.5);
-		SetBothNum(view, "_root.ce_alpha", "_root.ALPHA", (double)st.bgAlpha);
-		SetBothNum(view, "_root.ce_scale", "_root.scale", (double)st.scale);
-		SetBothNum(view, "_root.ce_maxRows", "_root.maxRows", (double)st.maxRows);
-
-		SetSwfVarNum(view, "_root.ce_assets._xscale", (double)st.scale);
-		SetSwfVarNum(view, "_root.ce_assets._yscale", (double)st.scale);
-		SetSwfVarNum(view, "_root.ce_assets.SelectedItemCard.Background._alpha", (double)st.bgAlpha);
-	}
-
-	static void MakeEntryObj(GFxMovieView *view, GFxValue &obj, const CEItemDetails &d)
-	{
-		view->CreateObject(&obj);
-		obj.SetMember("iconLabel", GFxValue(d.iconLabel.c_str()));
-		obj.SetMember("iconSource", GFxValue("skyui/icons_item_psychosteve.swf"));
-		obj.SetMember("iconColor", GFxValue((double)0xFFFFFF));
-	}
 }
 
 CompareEquipmentMenuLE::CompareEquipmentMenuLE()
 {
-	if (LoadMovie(kSwfName, GFxMovieView::SM_ShowAll, 0.0f))
-	{
-		_MESSAGE("CompareEquipmentLE: loaded Interface/%s.swf", kSwfName);
-		menuDepth = 5;		// acima do LootMenu (2), Fader (3) e DetailsCard (4)
-		flags = kType_DoNotDeleteOnClose | kType_DoNotPreventGameSave | kType_Unk10000;
-	}
-	else
-	{
-		_MESSAGE("CompareEquipmentLE: AVISO falha ao carregar Interface/%s.swf", kSwfName);
-	}
+	// Nao registamos menu proprio: o SWF corre dentro do menu ativo (SkyUI ou HUD Menu).
 }
 
 CompareEquipmentMenuLE::~CompareEquipmentMenuLE()
@@ -198,57 +254,18 @@ CompareEquipmentMenuLE::~CompareEquipmentMenuLE()
 
 UInt32 CompareEquipmentMenuLE::ProcessMessage(UIMessage *message)
 {
-	if (!message)
-		return 2;
-
-	switch (message->type)
-	{
-	case UIMessage::kMessage_Open:
-		ms_pSingleton = this;
-		if (view)
-			view->SetVisible(false);
-		return 0;
-	case UIMessage::kMessage_Close:
-		s_isShowing = false;
-		CEBridge::SetCompareActive(false);
-		if (view)
-			view->SetVisible(false);
-		return 0;
-	default:
-		break;
-	}
+	(void)message;
 	return 2;
 }
 
 bool CompareEquipmentMenuLE::Install()
 {
-	MenuManager *mm = MenuManager::GetSingleton();
-	if (!mm)
-		return false;
-
-	mm->Register(kMenuName, []() -> IMenu * {
-		return new CompareEquipmentMenuLE();
-	});
-
-	AutoOpenSink::Register();
+	_MESSAGE("CompareEquipmentLE: modo host no menu ativo ativado");
 	return true;
 }
 
 bool CompareEquipmentMenuLE::SendRequestStart()
 {
-	if (ms_pSingleton)
-		return false;
-
-	MenuManager *mm = MenuManager::GetSingleton();
-	UIStringHolder *holder = UIStringHolder::GetSingleton();
-	if (!mm || !holder || mm->IsMenuOpen(holder->mainMenu))
-		return false;
-
-	UIManager *ui = UIManager::GetSingleton();
-	if (!ui)
-		return false;
-
-	ui->AddMessage(kMenuName, UIMessage::kMessage_Open, nullptr);
 	return true;
 }
 
@@ -302,7 +319,8 @@ bool CompareEquipmentMenuLE::IsShowing()
 
 void CompareEquipmentMenuLE::UI_Apply()
 {
-	if (!view)
+	HostInfo host;
+	if (!ResolveActiveHost(host))
 		return;
 
 	PendingState st;
@@ -313,30 +331,28 @@ void CompareEquipmentMenuLE::UI_Apply()
 
 	if (!st.show)
 	{
-		view->Invoke("_root.hideAndReset", nullptr, nullptr, 0);
-		view->SetVisible(false);
+		host.view->Invoke((host.holderPath + ".hideAndReset").c_str(), nullptr, nullptr, 0);
 		CEBridge::SetCompareActive(false);
 		return;
 	}
 
-	GFxValue ceAssets;
-	if (!view->GetVariable(&ceAssets, "_root.ce_assets") || !ceAssets.IsObject())
+	if (!EnsureHolderLoaded(host, st))
 	{
-		_MESSAGE("CompareEquipmentLE: AVISO _root.ce_assets ainda nao carregou (CompareEquipment_assets.swf)");
+		// Ainda a carregar o SWF neste frame; nao travar o DetailsCard
 		CEBridge::SetCompareActive(false);
 		return;
 	}
 
-	PushConfigVars(view, st);
-	view->Invoke("_root.reset", nullptr, nullptr, 0);
+	PushConfigVarsOnHost(host, st);
+	host.view->Invoke((host.holderPath + ".reset").c_str(), nullptr, nullptr, 0);
 
 	GFxValue actorArg(st.actorName.c_str());
-	view->Invoke("_root.setActor", nullptr, &actorArg, 1);
+	host.view->Invoke((host.holderPath + ".setActor").c_str(), nullptr, &actorArg, 1);
 
 	GFxValue xy[2];
 	xy[0] = GFxValue((double)st.offsetX);
 	xy[1] = GFxValue((double)st.offsetY);
-	view->Invoke("_root.SetXYOffsets", nullptr, xy, 2);
+	host.view->Invoke((host.holderPath + ".SetXYOffsets").c_str(), nullptr, xy, 2);
 
 	const CEItemDetails &sel = st.selected;
 	const bool hasEq = !st.equipped.empty();
@@ -350,7 +366,7 @@ void CompareEquipmentMenuLE::UI_Apply()
 		const double valDiff = hasEq ? (double)(sel.value - eq0.value) : 0.0;
 
 		GFxValue entryObj;
-		MakeEntryObj(view, entryObj, sel);
+		MakeEntryObj(host.view, entryObj, sel);
 
 		GFxValue args[9];
 		args[0] = GFxValue(sel.name.c_str());
@@ -362,7 +378,7 @@ void CompareEquipmentMenuLE::UI_Apply()
 		args[6] = GFxValue(valDiff);
 		args[7] = GFxValue(sel.effects.c_str());
 		args[8] = entryObj;
-		view->Invoke("_root.populateSelectedArmorItemCard", nullptr, args, 9);
+		host.view->Invoke((host.holderPath + ".populateSelectedArmorItemCard").c_str(), nullptr, args, 9);
 
 		for (size_t i = 0; i < st.equipped.size(); ++i)
 		{
@@ -370,7 +386,7 @@ void CompareEquipmentMenuLE::UI_Apply()
 			char eqArStr[32];
 			sprintf_s(eqArStr, "%.0f", eq.armorRating);
 			GFxValue eqEntry;
-			MakeEntryObj(view, eqEntry, eq);
+			MakeEntryObj(host.view, eqEntry, eq);
 			GFxValue cArgs[7];
 			cArgs[0] = GFxValue(eq.name.c_str());
 			cArgs[1] = GFxValue(eq.slotText.c_str());
@@ -379,10 +395,10 @@ void CompareEquipmentMenuLE::UI_Apply()
 			cArgs[4] = GFxValue((double)eq.value);
 			cArgs[5] = GFxValue(eq.effects.c_str());
 			cArgs[6] = eqEntry;
-			view->Invoke("_root.createArmorComparisonItemCard", nullptr, cArgs, 7);
+			host.view->Invoke((host.holderPath + ".createArmorComparisonItemCard").c_str(), nullptr, cArgs, 7);
 		}
 		GFxValue disp("DISPLAY");
-		view->Invoke("_root.createArmorComparisonItemCard", nullptr, &disp, 1);
+		host.view->Invoke((host.holderPath + ".createArmorComparisonItemCard").c_str(), nullptr, &disp, 1);
 	}
 	else if (sel.isWeapon)
 	{
@@ -398,7 +414,7 @@ void CompareEquipmentMenuLE::UI_Apply()
 		const double rchDiff  = hasEq ? (sel.reach - eq0.reach) : 0.0;
 
 		GFxValue entryObj;
-		MakeEntryObj(view, entryObj, sel);
+		MakeEntryObj(host.view, entryObj, sel);
 
 		GFxValue args[15];
 		args[0]  = GFxValue(sel.name.c_str());
@@ -416,7 +432,7 @@ void CompareEquipmentMenuLE::UI_Apply()
 		args[12] = GFxValue(rchDiff);
 		args[13] = GFxValue(sel.effects.c_str());
 		args[14] = entryObj;
-		view->Invoke("_root.populateSelectedWeaponItemCard", nullptr, args, 15);
+		host.view->Invoke((host.holderPath + ".populateSelectedWeaponItemCard").c_str(), nullptr, args, 15);
 
 		for (size_t i = 0; i < st.equipped.size(); ++i)
 		{
@@ -425,7 +441,7 @@ void CompareEquipmentMenuLE::UI_Apply()
 			sprintf_s(eqDmg, "%.0f", eq.damage);
 			sprintf_s(eqVal, "%d", (int)eq.value);
 			GFxValue eqEntry;
-			MakeEntryObj(view, eqEntry, eq);
+			MakeEntryObj(host.view, eqEntry, eq);
 			GFxValue cArgs[10];
 			cArgs[0] = GFxValue(eq.slotText.c_str());
 			cArgs[1] = GFxValue(eq.name.c_str());
@@ -437,16 +453,19 @@ void CompareEquipmentMenuLE::UI_Apply()
 			cArgs[7] = GFxValue(eq.reach);
 			cArgs[8] = GFxValue(eq.effects.c_str());
 			cArgs[9] = eqEntry;
-			view->Invoke("_root.createWeaponComparisonItemCard", nullptr, cArgs, 10);
+			host.view->Invoke((host.holderPath + ".createWeaponComparisonItemCard").c_str(), nullptr, cArgs, 10);
 		}
 		GFxValue disp("DISPLAY");
-		view->Invoke("_root.createWeaponComparisonItemCard", nullptr, &disp, 1);
+		host.view->Invoke((host.holderPath + ".createWeaponComparisonItemCard").c_str(), nullptr, &disp, 1);
+	}
+	else
+	{
+		CEBridge::SetCompareActive(false);
+		return;
 	}
 
-	const bool showOk = view->Invoke("_root.showMenu", nullptr, nullptr, 0);
-	_MESSAGE("CompareEquipmentLE: showMenu item='%s' eq=%u ok=%d", st.selected.name.c_str(), (unsigned)st.equipped.size(), showOk ? 1 : 0);
-	SetSwfVarNum(view, "_root.ce_assets._xscale", (double)st.scale);
-	SetSwfVarNum(view, "_root.ce_assets._yscale", (double)st.scale);
-	view->SetVisible(true);
-	CEBridge::SetCompareActive(true);
+	const bool showOk = host.view->Invoke((host.holderPath + ".showMenu").c_str(), nullptr, nullptr, 0);
+	_MESSAGE("CompareEquipmentLE: showMenu(%s) item='%s' eq=%u ok=%d",
+		host.menuName.c_str(), sel.name.c_str(), (unsigned)st.equipped.size(), showOk ? 1 : 0);
+	CEBridge::SetCompareActive(showOk);
 }
