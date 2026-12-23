@@ -576,6 +576,9 @@ namespace CECore
 		FILETIME lastWrite = { 0, 0 };
 		DWORD lastIniCheck = 0;
 		DWORD lastPromptCheck = 0;
+		DWORD lastPromptQueue = 0;
+		DWORD lastCompareQueue = 0;
+		_MESSAGE("CompareEquipmentLE: PollThread iniciada (VK=%d)", g_cfg.iCompareKeyVK);
 
 		while (true)
 		{
@@ -618,8 +621,13 @@ namespace CECore
 			if (now - lastPromptCheck > 300)
 			{
 				lastPromptCheck = now;
+				if (s_promptTaskPending && (now - lastPromptQueue) > 1500)
+					InterlockedExchange(&s_promptTaskPending, 0);
 				if (InterlockedCompareExchange(&s_promptTaskPending, 1, 0) == 0)
+				{
+					lastPromptQueue = now;
 					QueueUITaskSafe(new PromptUITask());
+				}
 			}
 
 			const bool isDown = ((GetAsyncKeyState(g_cfg.iCompareKeyVK) & 0x8000) != 0) || IsPadButtonDown(g_cfg.iPadMask);
@@ -627,8 +635,14 @@ namespace CECore
 			{
 				downTime = now;
 				reloadDone = false;
+				_MESSAGE("CompareEquipmentLE: tecla %d detetada", g_cfg.iCompareKeyVK);
+				if (s_compareTaskPending && (now - lastCompareQueue) > 1500)
+					InterlockedExchange(&s_compareTaskPending, 0);
 				if (InterlockedCompareExchange(&s_compareTaskPending, 1, 0) == 0)
+				{
+					lastCompareQueue = now;
 					QueueUITaskSafe(new CompareActionUITask());
+				}
 			}
 			else if (isDown && wasDown && !reloadDone && g_cfg.iReloadHoldMs > 0 && (now - downTime) >= (DWORD)g_cfg.iReloadHoldMs)
 			{

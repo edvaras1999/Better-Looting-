@@ -406,9 +406,8 @@ namespace
 	public:
 		virtual void Run() override
 		{
-			DetailsCardMenu *m = DetailsCardMenu::GetSingleton();
-			if (m)
-				m->UI_Render();
+			static DetailsCardMenu s_host;
+			s_host.UI_Render();
 		}
 		virtual void Dispose() override
 		{
@@ -473,18 +472,99 @@ namespace
 	}
 }
 
+// =====================================================================
+// Host dentro do HUD Menu (mesma ideia dos widgets SkyUI / moreHUD)
+// =====================================================================
+static GFxMovieView *GetHUDView()
+{
+	MenuManager *mm = MenuManager::GetSingleton();
+	if (!mm)
+		return nullptr;
+	UIStringHolder *h = UIStringHolder::GetSingleton();
+	if (!h || !mm->IsMenuOpen(h->hudMenu))
+		return nullptr;
+	IMenu *hud = mm->GetMenu(h->hudMenu);
+	return (hud && hud->view) ? hud->view : nullptr;
+}
+
+static bool EnsureDetailsHolderInHUD(GFxMovieView *hudView)
+{
+	static int s_pathIdx = 0;
+	static bool s_loaded = false;
+	static bool s_failedAll = false;
+	static GFxMovieView *s_lastHudView = nullptr;
+
+	if (!hudView)
+		return false;
+
+	if (hudView != s_lastHudView)
+	{
+		s_lastHudView = hudView;
+		s_loaded = false;
+		s_failedAll = false;
+		s_pathIdx = 0;
+	}
+
+	static const char *kPaths[3] = {
+		"QuickLootDetails.swf",
+		"Interface/QuickLootDetails.swf",
+		"../QuickLootDetails.swf"
+	};
+
+	GFxValue holder;
+	if (hudView->GetVariable(&holder, "_root.BLDetailsHolder") && holder.IsObject())
+	{
+		GFxValue fn;
+		if (holder.GetMember("qldRender", &fn) && fn.IsObject())
+		{
+			if (!s_loaded)
+			{
+				s_loaded = true;
+				_MESSAGE("BLDetailsHolder carregado no HUD ('%s')", kPaths[s_pathIdx < 3 ? s_pathIdx : 0]);
+			}
+			return true;
+		}
+		// Holder existe mas ainda sem qldRender: esperar um frame ou tentar proximo caminho
+		if (s_pathIdx >= 3)
+		{
+			if (!s_failedAll)
+			{
+				s_failedAll = true;
+				_MESSAGE("ERRO: BLDetailsHolder nao carregou no HUD");
+			}
+			return false;
+		}
+		// Tenta proximo caminho
+		s_pathIdx++;
+		if (s_pathIdx >= 3)
+		{
+			if (!s_failedAll)
+			{
+				s_failedAll = true;
+				_MESSAGE("ERRO: BLDetailsHolder nao carregou no HUD");
+			}
+			return false;
+		}
+	}
+
+	if (s_failedAll)
+		return false;
+
+	GFxValue createArgs[2];
+	createArgs[0] = GFxValue("BLDetailsHolder");
+	createArgs[1] = GFxValue(3900.0);
+	hudView->Invoke("_root.createEmptyMovieClip", nullptr, createArgs, 2);
+
+	const char *path = kPaths[s_pathIdx];
+	_MESSAGE("BLDetailsHolder: a carregar '%s' no HUD", path);
+	GFxValue loadArg(path);
+	hudView->Invoke("_root.BLDetailsHolder.loadMovie", nullptr, &loadArg, 1);
+	return false;
+}
+
 DetailsCardMenu::DetailsCardMenu()
 {
-	if (LoadMovie(kDetailsSwfName, GFxMovieView::SM_ShowAll, 0.0f))
-	{
-		_MESSAGE("  loaded Interface/%s.swf successfully", kDetailsSwfName);
-		menuDepth = 4;		// acima do LootMenu (2) e do Fader Menu (3)
-		flags = kType_DoNotDeleteOnClose | kType_DoNotPreventGameSave | kType_Unk10000;
-	}
-	else
-	{
-		_MESSAGE("  AVISO: falha ao carregar Interface/%s.swf", kDetailsSwfName);
-	}
+	// Nao registamos mais menu proprio: o widget corre dentro do HUD Menu.
 }
 
 DetailsCardMenu::~DetailsCardMenu()
@@ -495,56 +575,19 @@ DetailsCardMenu::~DetailsCardMenu()
 
 UInt32 DetailsCardMenu::ProcessMessage(UIMessage *message)
 {
-	if (!message)
-		return 2;
-
-	switch (message->type)
-	{
-	case UIMessage::kMessage_Open:
-		ms_pSingleton = this;
-		if (view)
-			view->SetVisible(false);
-		_MESSAGE("DetailsCard: menu aberto (depth=%d, view=%p)", (int)menuDepth, (void *)view);
-		return 0;
-	case UIMessage::kMessage_Close:
-		if (view)
-			view->SetVisible(false);
-		return 0;
-	default:
-		break;
-	}
+	(void)message;
 	return 2;
 }
 
 bool DetailsCardMenu::Install()
 {
-	MenuManager *mm = MenuManager::GetSingleton();
-	if (!mm)
-		return false;
-
-	mm->Register(kDetailsMenuName, []() -> IMenu * {
-		return new DetailsCardMenu();
-	});
-
-	AutoOpenDetailsSink::Register();
+	// Nada a registar no MenuManager: host direto no HUD Menu
+	_MESSAGE("DetailsCard: modo host no HUD Menu ativado");
 	return true;
 }
 
 bool DetailsCardMenu::SendRequestStart()
 {
-	if (ms_pSingleton)
-		return false;
-
-	MenuManager *mm = MenuManager::GetSingleton();
-	UIStringHolder *holder = UIStringHolder::GetSingleton();
-	if (!mm || !holder || mm->IsMenuOpen(holder->mainMenu))
-		return false;
-
-	UIManager *ui = UIManager::GetSingleton();
-	if (!ui)
-		return false;
-
-	ui->AddMessage(kDetailsMenuName, UIMessage::kMessage_Open, nullptr);
 	return true;
 }
 
@@ -555,8 +598,6 @@ void DetailsCardMenu::UpdateFromLootMenu(
 	bool passiveInactive)
 {
 	CompareBridge::PublishSelection(item, isVisible);
-	if (!ms_pSingleton)
-		SendRequestStart();
 	if (!Settings::bDetailsEnabled || CompareBridge::IsExternalCompareActive() || !isVisible || !item || !item->pEntry || !item->pEntry->baseForm)
 	{
 		if (s_lootShowing)
@@ -621,7 +662,6 @@ void DetailsCardMenu::Tick()
 		return;
 	}
 
-	// se o LootMenu estiver visivel, ele controla o cartao
 	LootMenu *loot = LootMenu::GetSingleton();
 	if (loot && loot->IsVisible())
 		return;
@@ -735,7 +775,11 @@ void DetailsCardMenu::Tick()
 
 void DetailsCardMenu::UI_Render()
 {
-	if (!view)
+	GFxMovieView *hudView = GetHUDView();
+	if (!hudView)
+		return;
+
+	if (!EnsureDetailsHolderInHUD(hudView))
 		return;
 
 	CardSnapshot c;
@@ -746,23 +790,23 @@ void DetailsCardMenu::UI_Render()
 
 	if (!c.show || !Settings::bDetailsEnabled || CompareBridge::IsExternalCompareActive())
 	{
-		view->Invoke("_root.qldClear", nullptr, nullptr, 0);
-		view->SetVisible(false);
+		hudView->Invoke("_root.BLDetailsHolder.qldClear", nullptr, nullptr, 0);
+		hudView->SetVariable("_root.BLDetailsHolder._visible", GFxValue(false));
 		return;
 	}
 
 	GFxValue card;
-	view->CreateObject(&card);
+	hudView->CreateObject(&card);
 
 	GFxValue vName, vCat, vIcon, vDetail, vCmp, vEff, vDesc, vRead;
-	SetGFxStr(view, vName, c.name.c_str());
-	SetGFxStr(view, vCat, c.categoryText.c_str());
-	SetGFxStr(view, vIcon, c.iconLabel.c_str());
-	SetGFxStr(view, vDetail, c.detailText.c_str());
-	SetGFxStr(view, vCmp, c.compareText.c_str());
-	SetGFxStr(view, vEff, c.effectsPlain.c_str());
-	SetGFxStr(view, vDesc, c.description.c_str());
-	SetGFxStr(view, vRead, c.bookReadText.c_str());
+	SetGFxStr(hudView, vName, c.name.c_str());
+	SetGFxStr(hudView, vCat, c.categoryText.c_str());
+	SetGFxStr(hudView, vIcon, c.iconLabel.c_str());
+	SetGFxStr(hudView, vDetail, c.detailText.c_str());
+	SetGFxStr(hudView, vCmp, c.compareText.c_str());
+	SetGFxStr(hudView, vEff, c.effectsPlain.c_str());
+	SetGFxStr(hudView, vDesc, c.description.c_str());
+	SetGFxStr(hudView, vRead, c.bookReadText.c_str());
 
 	card.SetMember("name", vName);
 	card.SetMember("count", GFxValue((double)c.count));
@@ -794,7 +838,7 @@ void DetailsCardMenu::UI_Render()
 	if (c.panelType == 3)
 	{
 		GFxValue dk;
-		SetGFxStr(view, dk, "alchemy");
+		SetGFxStr(hudView, dk, "alchemy");
 		card.SetMember("displayKind", dk);
 	}
 	if (c.panelType == 8)
@@ -805,7 +849,7 @@ void DetailsCardMenu::UI_Render()
 			char key[16];
 			sprintf_s(key, "itemEffect%d", i);
 			GFxValue ie;
-			SetGFxStr(view, ie, c.ingEffects[i].c_str());
+			SetGFxStr(hudView, ie, c.ingEffects[i].c_str());
 			card.SetMember(key, ie);
 		}
 	}
@@ -823,7 +867,6 @@ void DetailsCardMenu::UI_Render()
 		? ((double)Settings::iAlphaPassive / 100.0)
 		: ((double)Settings::iAlphaNormal / 100.0);
 
-	// Stage 1280x720 logico do Scaleform
 	double x = 495.0;
 	double y = 515.0;
 
@@ -831,17 +874,17 @@ void DetailsCardMenu::UI_Render()
 	{
 		const double baseOffsetX = (double)Settings::iOffsetX;
 		const double baseOffsetY = (double)Settings::iOffsetY;
-		if (c.side == 0)		// Esquerda
+		if (c.side == 0)
 		{
 			x = 640.0 + baseOffsetX - (cardW * scale) - 24.0;
 			y = 360.0 + baseOffsetY;
 		}
-		else if (c.side == 1)	// Direita
+		else if (c.side == 1)
 		{
 			x = 640.0 + baseOffsetX + 330.0;
 			y = 360.0 + baseOffsetY;
 		}
-		else					// Por baixo (omissao: iDetailsSide=2)
+		else
 		{
 			x = 640.0 + baseOffsetX;
 			y = 360.0 + baseOffsetY + 265.0;
@@ -849,7 +892,6 @@ void DetailsCardMenu::UI_Render()
 	}
 	else
 	{
-		// Cartao no mundo (mira direta sobre item solto)
 		x = 640.0 - (cardW * scale) * 0.5;
 		y = 515.0;
 	}
@@ -871,15 +913,15 @@ void DetailsCardMenu::UI_Render()
 	args[8] = GFxValue(textOpacity);
 	args[9] = GFxValue(cardH);
 
+	hudView->SetVariable("_root.BLDetailsHolder._visible", GFxValue(true));
 	GFxValue ret;
-	const bool invokeOk = view->Invoke("_root.qldRender", &ret, args, 10);
-	view->SetVisible(true);
+	const bool invokeOk = hudView->Invoke("_root.BLDetailsHolder.qldRender", &ret, args, 10);
 	static bool s_loggedFirst = false;
 	if (!s_loggedFirst || !invokeOk)
 	{
 		s_loggedFirst = true;
-		_MESSAGE("DetailsCard: UI_Render item=%s x=%.0f y=%.0f w=%.0f h=%.0f scale=%.2f ok=%d",
-			c.name.c_str(), x, y, cardW, cardH, scale, invokeOk ? 1 : 0);
+		_MESSAGE("DetailsCard(HUD): item=%s x=%.0f y=%.0f scale=%.2f ok=%d",
+			c.name.c_str(), x, y, scale, invokeOk ? 1 : 0);
 	}
 }
 
