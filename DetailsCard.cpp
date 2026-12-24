@@ -783,7 +783,14 @@ void DetailsCardMenu::UI_Render()
 		c = s_pending;
 	}
 
-	if (!c.show || !Settings::bDetailsEnabled || CompareBridge::IsExternalCompareActive())
+	// No QuickLoot, esconder cartao quando o item nao tiver detalhes extra
+	// alem do que o QuickLoot ja mostra (evita ruido em Bucket, Septim, etc.)
+	const bool hasExtra =
+		(c.panelType == 1 || c.panelType == 2 || c.panelType == 3 || c.panelType == 4 || c.panelType == 8) ||
+		c.hasWeaponDiff || c.isQuest || c.isStolen || c.isEnchanted ||
+		!c.effectsPlain.empty() || !c.bookReadText.empty() || !c.detailText.empty();
+
+	if (!c.show || !Settings::bDetailsEnabled || CompareBridge::IsExternalCompareActive() || (!c.isWorld && !hasExtra))
 	{
 		hudView->Invoke("_root.BLDetailsHolder.qldClear", nullptr, nullptr, 0);
 		hudView->SetVariable("_root.BLDetailsHolder._visible", GFxValue(false));
@@ -817,7 +824,7 @@ void DetailsCardMenu::UI_Render()
 	card.SetMember("iconLabel", vIcon);
 	card.SetMember("iconColor", GFxValue((double)c.iconColor));
 	card.SetMember("showEquipmentDetails", GFxValue(true));
-	card.SetMember("showValueWeight", GFxValue(true));
+	card.SetMember("showValueWeight", GFxValue(c.isWorld));
 	card.SetMember("showPotionDetails", GFxValue(true));
 	card.SetMember("showIngredientEffects", GFxValue(true));
 	card.SetMember("detailText", vDetail);

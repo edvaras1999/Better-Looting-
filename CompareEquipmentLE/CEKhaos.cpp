@@ -100,6 +100,8 @@ namespace
 				ch |= ImGui::Combo("Card layout", &CECore::g_cfg.iLayout, layouts, 3);
 				ch |= ImGui::SliderInt("Scale (%)", &CECore::g_cfg.iScale, 50, 200, "%d%%", ImGuiSliderFlags_NoInput);
 				ch |= ImGui::SliderInt("Background opacity (%)", &CECore::g_cfg.iBgAlpha, 0, 100, "%d%%", ImGuiSliderFlags_NoInput);
+				const char *presets[] = { "Modern (Badges + Big Numbers)", "Minimal (Arrows + Colors)" };
+				ch |= ImGui::Combo("Visual preset", &CECore::g_cfg.iVisualPreset, presets, 2);
 				ch |= ImGui::SliderInt("Max comparison rows", &CECore::g_cfg.iMaxRows, 1, 4, "%d", ImGuiSliderFlags_NoInput);
 				if (ch) CECore::SaveConfig();
 				ImGui::EndTabItem();

@@ -415,7 +415,7 @@ namespace CECore
 			sel.name.c_str(), (unsigned)equipped.size(), ox, oy);
 		CompareEquipmentMenuLE::ShowComparison(
 			(actorName && actorName[0]) ? actorName : "Player",
-			sel, equipped, ox, oy, g_cfg.iScale, g_cfg.iBgAlpha, g_cfg.iLayout, g_cfg.iMaxRows);
+			sel, equipped, ox, oy, g_cfg.iScale, g_cfg.iBgAlpha, g_cfg.iLayout, g_cfg.iMaxRows, g_cfg.iVisualPreset);
 		return true;
 	}
 
@@ -509,14 +509,25 @@ namespace CECore
 		}
 
 		const UINT sc = MapVirtualKeyA((UINT)g_cfg.iCompareKeyVK, MAPVK_VK_TO_VSC);
-		GFxValue ctrl;
-		menu->view->CreateObject(&ctrl);
-		ctrl.SetMember("keyCode", GFxValue((double)(sc ? sc : 47)));
+		TESForm *selForm = nullptr;
+		SInt32 dummyVal = 0;
+		const bool isComp = TryReadSelectedFromItemMenu(activeName, selForm, dummyVal) &&
+			selForm && (selForm->IsWeapon() || selForm->IsArmor());
+
+		GFxValue ctrlObj;
+		menu->view->CreateObject(&ctrlObj);
+		ctrlObj.SetMember("keyCode", GFxValue((double)(sc ? sc : 47)));
+
+		GFxValue ctrlArr;
+		menu->view->CreateArray(&ctrlArr);
+		ctrlArr.PushBack(ctrlObj);
 
 		GFxValue btn;
 		menu->view->CreateObject(&btn);
 		btn.SetMember("text", GFxValue("Compare"));
-		btn.SetMember("controls", ctrl);
+		btn.SetMember("controls", ctrlArr);
+		btn.SetMember("disabled", GFxValue(!isComp));
+		btn.SetMember("alpha", GFxValue(isComp ? 100.0 : 40.0));
 
 		std::string addPath = std::string(bpPath) + ".addButton";
 		std::string updPath = std::string(bpPath) + ".updateButtons";

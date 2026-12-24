@@ -682,12 +682,12 @@ namespace
 		{
 			if (ImGui::BeginTabBar("bl_pages"))
 			{
-				if (ImGui::BeginTabItem(L("General", "Geral")))			{ PageGeneral();	ImGui::EndTabItem(); }
-				if (ImGui::BeginTabItem(L("Controls", "Controlos")))	{ PageControls();	ImGui::EndTabItem(); }
-				if (ImGui::BeginTabItem(L("Highlight", "Realce")))		{ PageHighlight();	ImGui::EndTabItem(); }
-				if (ImGui::BeginTabItem(L("Details", "Detalhes")))		{ PageDetails();	ImGui::EndTabItem(); }
-				if (ImGui::BeginTabItem(L("Auto-loot", "Apanhar auto")))	{ PageAutoLoot();	ImGui::EndTabItem(); }
-				if (ImGui::BeginTabItem(L("Corpses", "Cadaveres")))		{ PageCorpses();	ImGui::EndTabItem(); }
+				if (ImGui::BeginTabItem(L("General", "Geral")))			{ if (ImGui::BeginChild("bl_scroll_gen", ImVec2(0, 0), false, ImGuiWindowFlags_AlwaysVerticalScrollbar)) PageGeneral();	ImGui::EndChild(); ImGui::EndTabItem(); }
+				if (ImGui::BeginTabItem(L("Controls", "Controlos")))	{ if (ImGui::BeginChild("bl_scroll_ctl", ImVec2(0, 0), false, ImGuiWindowFlags_AlwaysVerticalScrollbar)) PageControls();	ImGui::EndChild(); ImGui::EndTabItem(); }
+				if (ImGui::BeginTabItem(L("Highlight", "Realce")))		{ if (ImGui::BeginChild("bl_scroll_hl", ImVec2(0, 0), false, ImGuiWindowFlags_AlwaysVerticalScrollbar)) PageHighlight();	ImGui::EndChild(); ImGui::EndTabItem(); }
+				if (ImGui::BeginTabItem(L("Details", "Detalhes")))		{ if (ImGui::BeginChild("bl_scroll_det", ImVec2(0, 0), false, ImGuiWindowFlags_AlwaysVerticalScrollbar)) PageDetails();	ImGui::EndChild(); ImGui::EndTabItem(); }
+				if (ImGui::BeginTabItem(L("Auto-loot", "Apanhar auto")))	{ if (ImGui::BeginChild("bl_scroll_al", ImVec2(0, 0), false, ImGuiWindowFlags_AlwaysVerticalScrollbar)) PageAutoLoot();	ImGui::EndChild(); ImGui::EndTabItem(); }
+				if (ImGui::BeginTabItem(L("Corpses", "Cadaveres")))		{ if (ImGui::BeginChild("bl_scroll_crp", ImVec2(0, 0), false, ImGuiWindowFlags_AlwaysVerticalScrollbar)) PageCorpses();	ImGui::EndChild(); ImGui::EndTabItem(); }
 				ImGui::EndTabBar();
 			}
 			ImGui::Spacing();
@@ -754,9 +754,9 @@ namespace
 		style.ItemSpacing = ImVec2(theme.itemSpacing[0], theme.itemSpacing[1]);
 		style.ItemInnerSpacing = ImVec2(theme.itemInnerSpacing[0], theme.itemInnerSpacing[1]);
 		style.IndentSpacing = theme.indentSpacing;
-		style.ScrollbarSize = theme.scrollbarSize;
+		style.ScrollbarSize = (theme.scrollbarSize >= 18.0f) ? theme.scrollbarSize : 18.0f;
 		style.ScrollbarRounding = theme.scrollbarRounding;
-		style.GrabMinSize = theme.grabMinSize;
+		style.GrabMinSize = (theme.grabMinSize >= 16.0f) ? theme.grabMinSize : 16.0f;
 		style.GrabRounding = theme.grabRounding;
 		style.TabRounding = theme.tabRounding;
 		const float hubScale = (theme.uiScale >= 0.5f && theme.uiScale <= 4.0f) ? theme.uiScale : 1.0f;

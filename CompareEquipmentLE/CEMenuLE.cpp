@@ -29,8 +29,9 @@ namespace
 		int                        bgAlpha;
 		int                        layout;
 		int                        maxRows;
+		int                        visualPreset;
 
-		PendingState() : show(false), offsetX(590), offsetY(250), scale(100), bgAlpha(88), layout(0), maxRows(4) {}
+		PendingState() : show(false), offsetX(590), offsetY(250), scale(100), bgAlpha(88), layout(0), maxRows(4), visualPreset(0) {}
 	};
 
 	PendingState s_pending;
@@ -101,7 +102,7 @@ namespace
 	static void PushConfigVarsOnHost(const HostInfo &host, const PendingState &st)
 	{
 		const std::string p = host.parentPath + ".";
-		SetSwfVarStr(host.view, p + "ce_comparingTo", "COMPARING TO");
+		SetSwfVarStr(host.view, p + "ce_comparingTo", (st.visualPreset == 0) ? "COMPARE" : "VS");
 		SetSwfVarStr(host.view, p + "ce_equippedTo", "EQUIPPED ON");
 		SetSwfVarStr(host.view, p + "ce_damageLabelText", "DMG");
 		SetSwfVarStr(host.view, p + "ce_critLabelText", "CRIT");
@@ -121,10 +122,20 @@ namespace
 		SetSwfVarStr(host.view, p + "ce_totalKey", "Total");
 		SetSwfVarStr(host.view, p + "ce_averageKey", "Avg");
 		SetSwfVarStr(host.view, p + "ce_maxKey", "Max");
-		SetSwfVarStr(host.view, p + "ce_betterWrapperStart", "<font color='#66FF66'>(+");
-		SetSwfVarStr(host.view, p + "ce_betterWrapperEnd", ")</font>");
-		SetSwfVarStr(host.view, p + "ce_worseWrapperStart", "<font color='#FF5555'>(");
-		SetSwfVarStr(host.view, p + "ce_worseWrapperEnd", ")</font>");
+		if (st.visualPreset == 0)
+		{
+			SetSwfVarStr(host.view, p + "ce_betterWrapperStart", "<font size='16' color='#55EE88'><b>&#9650; +");
+			SetSwfVarStr(host.view, p + "ce_betterWrapperEnd", "</b></font>");
+			SetSwfVarStr(host.view, p + "ce_worseWrapperStart", "<font size='16' color='#FF5555'><b>&#9660; ");
+			SetSwfVarStr(host.view, p + "ce_worseWrapperEnd", "</b></font>");
+		}
+		else
+		{
+			SetSwfVarStr(host.view, p + "ce_betterWrapperStart", "<font color='#66FF66'><b>&#8593; +");
+			SetSwfVarStr(host.view, p + "ce_betterWrapperEnd", "</b></font>");
+			SetSwfVarStr(host.view, p + "ce_worseWrapperStart", "<font color='#FF6666'><b>&#8595; ");
+			SetSwfVarStr(host.view, p + "ce_worseWrapperEnd", "</b></font>");
+		}
 		SetSwfVarStr(host.view, p + "ce_normalWrapperStart", "<font color='#FFFFFF'>");
 		SetSwfVarStr(host.view, p + "ce_normalWrapperEnd", "</font>");
 		SetSwfVarStr(host.view, p + "ce_diffTypeWrapperStart", "<font color='#FFD700'>");
@@ -283,21 +294,22 @@ void CompareEquipmentMenuLE::ShowComparison(
 	int scale,
 	int bgAlpha,
 	int layout,
-	int maxRows)
+	int maxRows,
+	int visualPreset)
 {
 	{
 		BSSpinLockGuard guard(ms_lock);
-		s_pending.show      = true;
-		s_pending.actorName = actorName;
-		s_pending.selected  = selected;
-		s_pending.equipped  = equipped;
-		s_pending.offsetX   = offsetX;
-		s_pending.offsetY   = offsetY;
-		s_pending.scale     = scale;
-		s_pending.bgAlpha   = bgAlpha;
-		s_pending.layout    = layout;
-		s_pending.maxRows   = maxRows;
-		s_isShowing         = true;
+		s_pending.show         = true;
+		s_pending.actorName    = actorName;
+		s_pending.selected     = selected;
+		s_pending.equipped     = equipped;
+		s_pending.offsetX      = offsetX;
+		s_pending.offsetY      = offsetY;
+		s_pending.scale        = scale;
+		s_pending.bgAlpha      = bgAlpha;
+		s_pending.layout       = layout;
+		s_pending.maxRows      = maxRows;
+		s_pending.visualPreset = visualPreset;
 	}
 	QueueUI();
 }
@@ -341,12 +353,18 @@ void CompareEquipmentMenuLE::UI_Apply()
 		return;
 	}
 
+	static int s_loadRetries = 0;
 	if (!EnsureHolderLoaded(host, st))
 	{
-		// Ainda a carregar o SWF neste frame; nao travar o DetailsCard
 		CEBridge::SetCompareActive(false);
+		if (s_loadRetries < 10)
+		{
+			s_loadRetries++;
+			QueueUI();
+		}
 		return;
 	}
+	s_loadRetries = 0;
 
 	PushConfigVarsOnHost(host, st);
 	host.view->Invoke((host.holderPath + ".reset").c_str(), nullptr, nullptr, 0);
@@ -472,5 +490,9 @@ void CompareEquipmentMenuLE::UI_Apply()
 	const bool showOk = host.view->Invoke((host.holderPath + ".showMenu").c_str(), nullptr, nullptr, 0);
 	_MESSAGE("CompareEquipmentLE: showMenu(%s) item='%s' eq=%u ok=%d",
 		host.menuName.c_str(), sel.name.c_str(), (unsigned)st.equipped.size(), showOk ? 1 : 0);
+	{
+		BSSpinLockGuard guard(ms_lock);
+		s_isShowing = showOk;
+	}
 	CEBridge::SetCompareActive(showOk);
 }

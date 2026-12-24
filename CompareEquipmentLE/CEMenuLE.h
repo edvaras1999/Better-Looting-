@@ -55,7 +55,8 @@ public:
 		int scale,
 		int bgAlpha,
 		int layout,
-		int maxRows);
+		int maxRows,
+		int visualPreset = 0);
 
 	static void Hide();
 	static bool IsShowing();
