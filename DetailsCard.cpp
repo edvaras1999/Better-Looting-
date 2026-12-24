@@ -492,6 +492,7 @@ static bool EnsureDetailsHolderInHUD(GFxMovieView *hudView)
 	static int s_pathIdx = 0;
 	static bool s_loaded = false;
 	static bool s_failedAll = false;
+	static DWORD s_loadStartTick = 0;
 	static GFxMovieView *s_lastHudView = nullptr;
 
 	if (!hudView)
@@ -503,6 +504,7 @@ static bool EnsureDetailsHolderInHUD(GFxMovieView *hudView)
 		s_loaded = false;
 		s_failedAll = false;
 		s_pathIdx = 0;
+		s_loadStartTick = 0;
 	}
 
 	static const char *kPaths[3] = {
@@ -524,17 +526,9 @@ static bool EnsureDetailsHolderInHUD(GFxMovieView *hudView)
 			}
 			return true;
 		}
-		// Holder existe mas ainda sem qldRender: esperar um frame ou tentar proximo caminho
-		if (s_pathIdx >= 3)
-		{
-			if (!s_failedAll)
-			{
-				s_failedAll = true;
-				_MESSAGE("ERRO: BLDetailsHolder nao carregou no HUD");
-			}
+		// Esperar ate 1200ms pelo loadMovie assincrono antes de tentar o proximo caminho
+		if (s_loadStartTick != 0 && (GetTickCount() - s_loadStartTick) < 1200)
 			return false;
-		}
-		// Tenta proximo caminho
 		s_pathIdx++;
 		if (s_pathIdx >= 3)
 		{
@@ -558,6 +552,7 @@ static bool EnsureDetailsHolderInHUD(GFxMovieView *hudView)
 	const char *path = kPaths[s_pathIdx];
 	_MESSAGE("BLDetailsHolder: a carregar '%s' no HUD", path);
 	GFxValue loadArg(path);
+	s_loadStartTick = GetTickCount();
 	hudView->Invoke("_root.BLDetailsHolder.loadMovie", nullptr, &loadArg, 1);
 	return false;
 }

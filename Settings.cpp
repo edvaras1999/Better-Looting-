@@ -99,7 +99,7 @@ int		Settings::iALPickupRadius = 300;
 int		Settings::iALMaxPerTick = 20;
 int		Settings::iALTimedMinutes = 0;
 bool	Settings::bHLModule = true;
-int		Settings::iALHoldMs = 500;
+int		Settings::iALHoldMs = 300;
 int		Settings::iALToggleKey = 0;
 int		Settings::iALHoldKey = 18;				// E (manter)
 int		Settings::iALPadToggle = 0;
@@ -120,13 +120,13 @@ char	Settings::sCustomSwf[128] = "";
 bool	Settings::bBlockTakeAllOverweight = false;
 bool	Settings::bShowPickpocketChance = true;
 bool	Settings::bSmartItemColors = true;
-int		Settings::iALMassHoldMs = 3000;
+int		Settings::iALMassHoldMs = 1000;
 int		Settings::iKhaosFontScale = 135;
 int		Settings::iHLStyle = 0;
 int		Settings::iAlphaPassive = 50;
 bool	Settings::bDetailsEnabled = true;
 bool	Settings::bDetailsWorld = true;
-int		Settings::iDetailsSide = 2;
+int		Settings::iDetailsSide = 0;
 int		Settings::iDetailsScale = 100;
 int		Settings::iDetailsBgOpacity = 70;
 bool	Settings::bDetailsIcons = true;
@@ -239,7 +239,7 @@ namespace
 		{ "iALMaxPerTick",			&Settings::iALMaxPerTick,			false,	20, 1, 50 },
 		{ "iALTimedMinutes",		&Settings::iALTimedMinutes,		false,	0, 0, 30 },
 		{ "bHLModule",				&Settings::bHLModule,				true,	1, 0, 1 },
-		{ "iALHoldMs",				&Settings::iALHoldMs,				false,	500, 0, 2000 },
+		{ "iALHoldMs",				&Settings::iALHoldMs,				false,	300, 0, 2000 },
 		{ "iALToggleKey",			&Settings::iALToggleKey,			false,	0, 0, 511 },
 		{ "iALHoldKey",				&Settings::iALHoldKey,				false,	18, 0, 511 },
 		{ "iALPadToggle",			&Settings::iALPadToggle,			false,	0, 0, 65535 },
@@ -258,13 +258,13 @@ namespace
 		{ "bBlockTakeAllOverweight",&Settings::bBlockTakeAllOverweight,	true,	0,		0,		1 },
 		{ "bShowPickpocketChance",	&Settings::bShowPickpocketChance,		true,	1,		0,		1 },
 		{ "bSmartItemColors",		&Settings::bSmartItemColors,			true,	1,		0,		1 },
-		{ "iALMassHoldMs",			&Settings::iALMassHoldMs,				false,	3000,	0,		10000 },
+		{ "iALMassHoldMs",			&Settings::iALMassHoldMs,				false,	1000,	0,		10000 },
 		{ "iKhaosFontScale",		&Settings::iKhaosFontScale,			false,	135,	100,	250 },
 		{ "iHLStyle",				&Settings::iHLStyle,				false,	0,		0,		1 },
 		{ "iAlphaPassive",			&Settings::iAlphaPassive,			false,	50,		10,		100 },
 		{ "bDetailsEnabled",		&Settings::bDetailsEnabled,			true,	1,		0,		1 },
 		{ "bDetailsWorld",			&Settings::bDetailsWorld,			true,	1,		0,		1 },
-		{ "iDetailsSide",			&Settings::iDetailsSide,			false,	2,		0,		2 },
+		{ "iDetailsSide",			&Settings::iDetailsSide,			false,	0,		0,		2 },
 		{ "iDetailsScale",			&Settings::iDetailsScale,			false,	100,	50,		200 },
 		{ "iDetailsBgOpacity",		&Settings::iDetailsBgOpacity,		false,	70,		0,		100 },
 		{ "bDetailsIcons",			&Settings::bDetailsIcons,			true,	1,		0,		1 },

@@ -522,7 +522,8 @@ namespace CECore
 		std::string updPath = std::string(bpPath) + ".updateButtons";
 		if (menu->view->Invoke(addPath.c_str(), nullptr, &btn, 1))
 		{
-			menu->view->Invoke(updPath.c_str(), nullptr, nullptr, 0);
+			GFxValue forceRedraw(true);
+			menu->view->Invoke(updPath.c_str(), nullptr, &forceRedraw, 1);
 			s_buttonShown = true;
 			_MESSAGE("CompareEquipmentLE: botao [Compare] adicionado a %s", activeName);
 		}

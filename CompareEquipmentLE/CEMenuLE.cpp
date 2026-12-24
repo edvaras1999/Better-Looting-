@@ -152,6 +152,7 @@ namespace
 		static int           s_pathIdx = 0;
 		static bool          s_loaded = false;
 		static bool          s_failedAll = false;
+		static DWORD         s_loadStartTick = 0;
 
 		if (host.view != s_lastView || host.menuName != s_lastMenu)
 		{
@@ -160,6 +161,7 @@ namespace
 			s_pathIdx = 0;
 			s_loaded = false;
 			s_failedAll = false;
+			s_loadStartTick = 0;
 		}
 
 		static const char *kPaths[3] = {
@@ -181,6 +183,8 @@ namespace
 				}
 				return true;
 			}
+			if (s_loadStartTick != 0 && (GetTickCount() - s_loadStartTick) < 1200)
+				return false;
 			s_pathIdx++;
 			if (s_pathIdx >= 3)
 			{
@@ -206,6 +210,7 @@ namespace
 		const char *path = kPaths[s_pathIdx];
 		_MESSAGE("CEHolder: a carregar '%s' em %s", path, host.menuName.c_str());
 		GFxValue loadArg(path);
+		s_loadStartTick = GetTickCount();
 		host.view->Invoke((host.holderPath + ".loadMovie").c_str(), nullptr, &loadArg, 1);
 		return false;
 	}
