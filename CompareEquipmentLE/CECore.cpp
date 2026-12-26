@@ -903,7 +903,7 @@ namespace CECore
 				s_lastShownFormID = 0;
 				CompareEquipmentMenuLE::Hide();
 			}
-		\wasDown = isDown;
+			wasDown = isDown;
 
 			static DWORD s_lastDynCheck = 0;
 			static DWORD s_lastDynQueue = 0;
