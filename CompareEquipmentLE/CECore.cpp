@@ -158,6 +158,113 @@ namespace CECore
 		return out.c_str();
 	}
 
+	static const char *GetWeaponIconLabel(TESObjectWEAP *weap, const char *&outTypeText)
+	{
+		outTypeText = "Weapon";
+		if (!weap)
+			return "default_weapon";
+		switch (weap->type())
+		{
+		case TESObjectWEAP::GameData::kType_OneHandSword:
+			outTypeText = "Sword";
+			return "weapon_sword";
+		case TESObjectWEAP::GameData::kType_OneHandDagger:
+			outTypeText = "Dagger";
+			return "weapon_dagger";
+		case TESObjectWEAP::GameData::kType_OneHandAxe:
+			outTypeText = "War Axe";
+			return "weapon_waraxe";
+		case TESObjectWEAP::GameData::kType_OneHandMace:
+			outTypeText = "Mace";
+			return "weapon_mace";
+		case TESObjectWEAP::GameData::kType_TwoHandSword:
+			outTypeText = "Greatsword";
+			return "weapon_greatsword";
+		case TESObjectWEAP::GameData::kType_TwoHandAxe:
+		{
+			static BGSKeyword *kwWarhammer = (BGSKeyword *)TESForm::LookupByID(0x06D930);
+			if (kwWarhammer && static_cast<BGSKeywordForm *>(weap)->HasKeyword(kwWarhammer))
+			{
+				outTypeText = "Warhammer";
+				return "weapon_hammer";
+			}
+			outTypeText = "Battleaxe";
+			return "weapon_battleaxe";
+		}
+		case TESObjectWEAP::GameData::kType_Bow:
+			outTypeText = "Bow";
+			return "weapon_bow";
+		case TESObjectWEAP::GameData::kType_Staff:
+			outTypeText = "Staff";
+			return "weapon_staff";
+		case TESObjectWEAP::GameData::kType_CrossBow:
+			outTypeText = "Crossbow";
+			return "weapon_crossbow";
+		default:
+			return "default_weapon";
+		}
+	}
+
+	static const char *GetArmorIconLabel(TESObjectARMO *armor)
+	{
+		if (!armor)
+			return "default_armor";
+
+		static const char *kLight[8] = {
+			"lightarmor_body", "lightarmor_head", "lightarmor_hands", "lightarmor_forearms",
+			"lightarmor_feet", "lightarmor_calves", "lightarmor_shield", "lightarmor_mask"
+		};
+		static const char *kHeavy[8] = {
+			"armor_body", "armor_head", "armor_hands", "armor_forearms",
+			"armor_feet", "armor_calves", "armor_shield", "armor_mask"
+		};
+		static const char *kCloth[8] = {
+			"clothing_body", "clothing_head", "clothing_hands", "clothing_forearms",
+			"clothing_feet", "clothing_calves", "clothing_shield", "clothing_mask"
+		};
+
+		const char **table = nullptr;
+		if (armor->IsLightArmor())
+			table = kLight;
+		else if (armor->IsHeavyArmor())
+			table = kHeavy;
+		else
+		{
+			static BGSKeyword *kwJewelry = (BGSKeyword *)TESForm::LookupByID(0x08F95A);
+			if (kwJewelry && static_cast<BGSKeywordForm *>(armor)->HasKeyword(kwJewelry))
+			{
+				if (armor->HasPartOf(BGSBipedObjectForm::kPart_Amulet)) return "armor_amulet";
+				if (armor->HasPartOf(BGSBipedObjectForm::kPart_Ring)) return "armor_ring";
+				if (armor->HasPartOf(BGSBipedObjectForm::kPart_Circlet)) return "armor_circlet";
+				return "default_armor";
+			}
+			table = kCloth;
+		}
+
+		if (armor->HasPartOf(BGSBipedObjectForm::kPart_Body | BGSBipedObjectForm::kPart_Tail)) return table[0];
+		if (armor->HasPartOf(BGSBipedObjectForm::kPart_Head | BGSBipedObjectForm::kPart_Hair | BGSBipedObjectForm::kPart_LongHair))
+		{
+			if (armor->formID >= 0x061C8B && armor->formID < 0x061CD7)
+				return table[7];
+			return table[1];
+		}
+		if (armor->HasPartOf(BGSBipedObjectForm::kPart_Hands)) return table[2];
+		if (armor->HasPartOf(BGSBipedObjectForm::kPart_Forearms)) return table[3];
+		if (armor->HasPartOf(BGSBipedObjectForm::kPart_Feet)) return table[4];
+		if (armor->HasPartOf(BGSBipedObjectForm::kPart_Calves)) return table[5];
+		if (armor->HasPartOf(BGSBipedObjectForm::kPart_Shield)) return table[6];
+		return "default_armor";
+	}
+
+	static UInt32 GetQualityColor(SInt32 value)
+	{
+		if (value >= 1500) return 0xFFAA33; // Legendary (amber)
+		if (value >= 600)  return 0xCC77FF; // Epic (purple)
+		if (value >= 250)  return 0x55AAFF; // Rare (blue)
+		if (value >= 100)  return 0x55EE88; // Uncommon (green)
+		return 0xFFFFFF;                    // Common (white)
+	}
+
 	static void FillDetails(CEItemDetails &d, TESForm *form, SInt32 value, const char *overrideName, const char *slotOverride)
 	{
 		d = CEItemDetails();
@@ -166,6 +273,7 @@ namespace CECore
 
 		d.valid = true;
 		d.value = value;
+		d.iconColor = GetQualityColor(value);
 		if (overrideName && overrideName[0])
 			d.name = overrideName;
 		else
@@ -177,6 +285,7 @@ namespace CECore
 		if (form->IsWeapon())
 		{
 			TESObjectWEAP *w = static_cast<TESObjectWEAP *>(form);
+			const char *typeText = "Weapon";
 			d.isWeapon  = true;
 			d.damage    = (double)w->attackDamage;
 			d.crit      = (double)w->critDamage();
@@ -184,8 +293,8 @@ namespace CECore
 			d.stagger   = (double)w->stagger();
 			d.reach     = (double)w->reach();
 			d.slotText  = (slotOverride && slotOverride[0]) ? slotOverride : "Weapon";
-			d.typeText  = "Weapon";
-			d.iconLabel = "default_weapon";
+			d.iconLabel = GetWeaponIconLabel(w, typeText);
+			d.typeText  = typeText;
 		}
 		else if (form->IsArmor())
 		{
@@ -194,20 +303,12 @@ namespace CECore
 			d.armorRating = (double)(a->armorValTimes100 / 100);
 			SlotNames(a, d.slotText);
 			if (a->IsLightArmor())
-			{
 				d.typeText = "Light Armor";
-				d.iconLabel = "lightarmor_body";
-			}
 			else if (a->IsHeavyArmor())
-			{
 				d.typeText = "Heavy Armor";
-				d.iconLabel = "armor_body";
-			}
 			else
-			{
 				d.typeText = "Clothing";
-				d.iconLabel = "clothing_body";
-			}
+			d.iconLabel = GetArmorIconLabel(a);
 		}
 	}
 
@@ -536,7 +637,12 @@ namespace CECore
 			GFxValue forceRedraw(true);
 			menu->view->Invoke(updPath.c_str(), nullptr, &forceRedraw, 1);
 			s_buttonShown = true;
-			_MESSAGE("CompareEquipmentLE: botao [Compare] adicionado a %s", activeName);
+			static std::string s_loggedMenu;
+			if (s_loggedMenu != activeName)
+			{
+				s_loggedMenu = activeName;
+				_MESSAGE("CompareEquipmentLE: botao [Compare] adicionado a %s", activeName);
+			}
 		}
 	}
 

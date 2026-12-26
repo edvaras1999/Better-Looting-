@@ -124,7 +124,7 @@ int		Settings::iALMassHoldMs = 1000;
 int		Settings::iKhaosFontScale = 135;
 int		Settings::iHLStyle = 0;
 int		Settings::iAlphaPassive = 50;
-bool	Settings::bDetailsEnabled = true;
+bool	Settings::bDetailsEnabled = false;
 bool	Settings::bDetailsWorld = true;
 int		Settings::iDetailsSide = 0;
 int		Settings::iDetailsScale = 100;
@@ -262,7 +262,7 @@ namespace
 		{ "iKhaosFontScale",		&Settings::iKhaosFontScale,			false,	135,	100,	250 },
 		{ "iHLStyle",				&Settings::iHLStyle,				false,	0,		0,		1 },
 		{ "iAlphaPassive",			&Settings::iAlphaPassive,			false,	50,		10,		100 },
-		{ "bDetailsEnabled",		&Settings::bDetailsEnabled,			true,	1,		0,		1 },
+		{ "bDetailsEnabled",		&Settings::bDetailsEnabled,			true,	0,		0,		1 },
 		{ "bDetailsWorld",			&Settings::bDetailsWorld,			true,	1,		0,		1 },
 		{ "iDetailsSide",			&Settings::iDetailsSide,			false,	0,		0,		2 },
 		{ "iDetailsScale",			&Settings::iDetailsScale,			false,	100,	50,		200 },

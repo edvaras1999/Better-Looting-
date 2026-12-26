@@ -22,12 +22,13 @@ struct CEItemDetails
 	double      reach;
 	std::string effects;
 	std::string iconLabel;
+	UInt32      iconColor;
 
 	CEItemDetails() :
 		valid(false), isWeapon(false), isArmor(false),
 		armorRating(0.0), damage(0.0), crit(0.0),
 		value(0), speed(1.0), stagger(0.0), reach(1.0),
-		iconLabel("default_misc")
+		iconLabel("default_misc"), iconColor(0xFFFFFF)
 	{}
 };
 

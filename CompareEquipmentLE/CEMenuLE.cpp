@@ -102,8 +102,8 @@ namespace
 	static void PushConfigVarsOnHost(const HostInfo &host, const PendingState &st)
 	{
 		const std::string p = host.parentPath + ".";
-		SetSwfVarStr(host.view, p + "ce_comparingTo", (st.visualPreset == 0) ? "COMPARE" : "VS");
-		SetSwfVarStr(host.view, p + "ce_equippedTo", "EQUIPPED ON");
+		SetSwfVarStr(host.view, p + "ce_comparingTo", "SELECTED");
+		SetSwfVarStr(host.view, p + "ce_equippedTo", "EQUIPPED");
 		SetSwfVarStr(host.view, p + "ce_damageLabelText", "DMG");
 		SetSwfVarStr(host.view, p + "ce_critLabelText", "CRIT");
 		SetSwfVarStr(host.view, p + "ce_noneText", "None");
@@ -124,17 +124,17 @@ namespace
 		SetSwfVarStr(host.view, p + "ce_maxKey", "Max");
 		if (st.visualPreset == 0)
 		{
-			SetSwfVarStr(host.view, p + "ce_betterWrapperStart", "<font size='16' color='#55EE88'><b>&#9650; +");
-			SetSwfVarStr(host.view, p + "ce_betterWrapperEnd", "</b></font>");
-			SetSwfVarStr(host.view, p + "ce_worseWrapperStart", "<font size='16' color='#FF5555'><b>&#9660; ");
-			SetSwfVarStr(host.view, p + "ce_worseWrapperEnd", "</b></font>");
+			SetSwfVarStr(host.view, p + "ce_betterWrapperStart", "<font size='15' color='#55EE88'><b>(+");
+			SetSwfVarStr(host.view, p + "ce_betterWrapperEnd", ")</b></font>");
+			SetSwfVarStr(host.view, p + "ce_worseWrapperStart", "<font size='15' color='#FF5555'><b>(");
+			SetSwfVarStr(host.view, p + "ce_worseWrapperEnd", ")</b></font>");
 		}
 		else
 		{
-			SetSwfVarStr(host.view, p + "ce_betterWrapperStart", "<font color='#66FF66'><b>&#8593; +");
-			SetSwfVarStr(host.view, p + "ce_betterWrapperEnd", "</b></font>");
-			SetSwfVarStr(host.view, p + "ce_worseWrapperStart", "<font color='#FF6666'><b>&#8595; ");
-			SetSwfVarStr(host.view, p + "ce_worseWrapperEnd", "</b></font>");
+			SetSwfVarStr(host.view, p + "ce_betterWrapperStart", "<font color='#66FF66'>(+");
+			SetSwfVarStr(host.view, p + "ce_betterWrapperEnd", ")</font>");
+			SetSwfVarStr(host.view, p + "ce_worseWrapperStart", "<font color='#FF5555'>(");
+			SetSwfVarStr(host.view, p + "ce_worseWrapperEnd", ")</font>");
 		}
 		SetSwfVarStr(host.view, p + "ce_normalWrapperStart", "<font color='#FFFFFF'>");
 		SetSwfVarStr(host.view, p + "ce_normalWrapperEnd", "</font>");
@@ -231,7 +231,7 @@ namespace
 		view->CreateObject(&obj);
 		obj.SetMember("iconLabel", GFxValue(d.iconLabel.c_str()));
 		obj.SetMember("iconSource", GFxValue("skyui/icons_item_psychosteve.swf"));
-		obj.SetMember("iconColor", GFxValue((double)0xFFFFFF));
+		obj.SetMember("iconColor", GFxValue((double)d.iconColor));
 	}
 
 	class CompareUITask : public UIDelegate
