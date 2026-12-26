@@ -250,6 +250,8 @@ public:
 	{
 		Highlight::Tick();
 		AutoLoot::Tick();
+		if (LootMenu *iiMenu = LootMenu::GetSingleton())
+			iiMenu->TickIIAnim();
 
 		// a janela de loot nunca fica escondida com a mira ainda no alvo (verifica-se 10 vezes por segundo)
 		{

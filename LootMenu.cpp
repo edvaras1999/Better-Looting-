@@ -881,6 +881,7 @@ void LootMenu::Close()
 	if (m_containerRef->IsNot(FormType::Character))
 		PlayAnimationClose();
 
+	StopIIAnim();
 	Clear();
 
 	InvokeScaleform_Close();
@@ -1147,7 +1148,146 @@ void LootMenu::SetIndex(SInt32 index)
 }
 
 
+
+// =====================================================================
+// Integracao de animacoes com Immersive Interactions (LE)
+// =====================================================================
+namespace
+{
+	struct IIPendingLoot
+	{
+		bool  active;
+		bool  all;
+		bool  single;
+		DWORD execMs;
+		IIPendingLoot() : active(false), all(false), single(false), execMs(0) {}
+	};
+
+	bool          s_iiResolved = false;
+	UInt8         s_iiModIdx = 0xFF;
+	TESGlobal    *s_iiDogUp = nullptr;
+	bool          s_iiAnimActive = false;
+	DWORD         s_iiLastTriggerMs = 0;
+	DWORD         s_iiAnimStopMs = 0;
+	IIPendingLoot s_iiPendingLoot;
+
+	static void ResolveII()
+	{
+		if (s_iiResolved)
+			return;
+		s_iiResolved = true;
+		TESDataHandler *dh = TESDataHandler::GetSingleton();
+		s_iiModIdx = dh ? dh->GetModIndex("ImmersiveInteractions.esp") : 0xFF;
+		if (s_iiModIdx != 0xFF)
+		{
+			TESForm *g = TESForm::LookupByID(((UInt32)s_iiModIdx << 24) | 0x00AA13);
+			s_iiDogUp = g ? DYNAMIC_CAST<TESGlobal *>(g) : nullptr;
+		}
+	}
+
+	static bool ShouldPlayIIAnim()
+	{
+		ResolveII();
+		if (s_iiModIdx == 0xFF || !g_thePlayer)
+			return false;
+		if (g_thePlayer->actorState.IsWeaponDrawn())
+			return false;
+		if (g_thePlayer->IsInCombat())
+			return false;
+		return true;
+	}
+
+	static bool IsMoveKeyDown()
+	{
+		return (GetAsyncKeyState('W') & 0x8000) != 0 ||
+			   (GetAsyncKeyState('A') & 0x8000) != 0 ||
+			   (GetAsyncKeyState('S') & 0x8000) != 0 ||
+			   (GetAsyncKeyState('D') & 0x8000) != 0;
+	}
+
+	static void TriggerIILootAnim(TESObjectREFR *target)
+	{
+		if (!g_thePlayer || !target)
+			return;
+
+		const DWORD now = GetTickCount();
+		if (s_iiDogUp)
+		{
+			const float dz = (target->pos.z - g_thePlayer->pos.z) / 100.0f;
+			s_iiDogUp->value = (dz > 1.2f) ? 6.0f : 0.0f;
+		}
+
+		// Primeiro clique inicia AO_IdleTake; cliques rapidos estendem a sessao e repetem com cooldown seguro
+		if (!s_iiAnimActive || (now - s_iiLastTriggerMs) >= 420)
+		{
+			static BSFixedString s_evTake("AO_IdleTake");
+			g_thePlayer->NotifyAnimationGraph(s_evTake);
+			s_iiLastTriggerMs = now;
+		}
+
+		s_iiAnimActive = true;
+		s_iiAnimStopMs = now + 700;
+	}
+
+	static void StopIIAnim()
+	{
+		s_iiPendingLoot.active = false;
+		if (!s_iiAnimActive)
+			return;
+		s_iiAnimActive = false;
+		if (s_iiDogUp)
+			s_iiDogUp->value = 0.0f;
+		if (g_thePlayer)
+		{
+			static BSFixedString s_evStop("OffsetStop");
+			g_thePlayer->NotifyAnimationGraph(s_evStop);
+		}
+	}
+}
+
+void LootMenu::TickIIAnim()
+{
+	const DWORD now = GetTickCount();
+
+	if (s_iiAnimActive && (!IsOpen() || IsMoveKeyDown()))
+	{
+		StopIIAnim();
+		return;
+	}
+
+	if (s_iiPendingLoot.active && now >= s_iiPendingLoot.execMs)
+	{
+		const bool all = s_iiPendingLoot.all;
+		const bool single = s_iiPendingLoot.single;
+		s_iiPendingLoot.active = false;
+		TakeItemImmediate(all, single);
+	}
+
+	if (s_iiAnimActive && now >= s_iiAnimStopMs)
+	{
+		StopIIAnim();
+	}
+}
+
 void LootMenu::TakeItem(bool a_all, bool a_single)
+{
+	if (!IsOpen())
+		return;
+
+	if (ShouldPlayIIAnim())
+	{
+		TriggerIILootAnim(m_containerRef);
+		s_iiPendingLoot.active = true;
+		s_iiPendingLoot.all = a_all;
+		s_iiPendingLoot.single = a_single;
+		s_iiPendingLoot.execMs = GetTickCount() + 280;	// sincroniza sumico do item com a mao
+		return;
+	}
+
+	TakeItemImmediate(a_all, a_single);
+}
+
+void LootMenu::TakeItemImmediate(bool a_all, bool a_single)
 {
 	BSSpinLockGuard guard(ms_lock);
 
