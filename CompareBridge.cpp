@@ -1,7 +1,10 @@
-#include "CompareBridge.h"
-#include "ItemData.h"
+#include <SKSE.h>
+#include <SKSE/GameMenus.h>
+#include <SKSE/GameReferences.h>
 #include <SKSE/DebugLog.h>
 #include <SKSE/GameExtraData.h>
+#include "ItemData.h"
+#include "CompareBridge.h"
 #include <Windows.h>
 #include <cstring>
 
@@ -34,7 +37,7 @@ namespace
 
 namespace CompareBridge
 {
-	void PublishSelection(const ItemData *item, bool visible)
+	void PublishSelection(const ::ItemData *item, bool visible)
 	{
 		BSSpinLockGuard guard(s_bridgeLock);
 		if (!visible || !item || !item->pEntry || !item->pEntry->baseForm)

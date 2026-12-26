@@ -2,9 +2,10 @@
 
 #include <SKSE.h>
 
+struct ItemData;
+
 // Ponte C exportada pelo Better Looting para integracao com o CompareEquipmentLE.dll
-// Permite ler o item selecionado no QuickLoot e suprimir o DetailsCard quando
-// os cartoes do CompareEquipmentLE estiverem ativos (sem poluir o ecra).
+// Permite ler o item selecionado no QuickLoot.
 
 #ifdef __cplusplus
 extern "C" {
@@ -29,6 +30,6 @@ __declspec(dllexport) void __cdecl BL_SetCompareActive(int active);
 
 namespace CompareBridge
 {
-	void PublishSelection(const struct ItemData *item, bool visible);
+	void PublishSelection(const ::ItemData *item, bool visible);
 	bool IsExternalCompareActive();
 }
