@@ -581,78 +581,6 @@ namespace
 		ImGui::TextDisabled("%s", L("Name filters and forbid lists: BetterLooting_AutoLoot.ini.", "Filtros de nome e listas de proibicao: BetterLooting_AutoLoot.ini."));
 	}
 
-	void PageDetails()
-	{
-		Toggle(L("Enable Details Card", "Ativar Cartao de Detalhes"), "bDetailsEnabled");
-		Toggle(L("Show on world items (crosshair)", "Mostrar em itens no mundo (mira)"), "bDetailsWorld");
-		const char *sides[] = { L("Left", "Esquerda"), L("Right", "Direita"), L("Below", "Por baixo") };
-		ComboKey(L("Card position", "Posicao do cartao"), "iDetailsSide", sides, 3);
-		int sc = GetI("iDetailsScale");
-		if (ImGui::SliderInt(L("Card scale (%)", "Escala do cartao (%)"), &sc, 50, 200))
-			SetI("iDetailsScale", sc, false);
-		if (ImGui::IsItemDeactivatedAfterEdit())
-			SetI("iDetailsScale", GetI("iDetailsScale"), true);
-		int op = GetI("iDetailsBgOpacity");
-		if (ImGui::SliderInt(L("Background opacity (%)", "Opacidade do fundo (%)"), &op, 0, 100))
-			SetI("iDetailsBgOpacity", op, false);
-		if (ImGui::IsItemDeactivatedAfterEdit())
-			SetI("iDetailsBgOpacity", GetI("iDetailsBgOpacity"), true);
-		Toggle(L("Show category icons", "Mostrar icones de categoria"), "bDetailsIcons");
-		Toggle(L("Compare vs equipped weapon", "Comparar com arma equipada"), "bDetailsCompare");
-		int rows = GetI("iDetailsMaxRows");
-		if (ImGui::SliderInt(L("Max info rows", "Maximo de linhas"), &rows, 1, 8))
-			SetI("iDetailsMaxRows", rows, false);
-		if (ImGui::IsItemDeactivatedAfterEdit())
-			SetI("iDetailsMaxRows", GetI("iDetailsMaxRows"), true);
-		Toggle(L("Show plugin mod index (hex)", "Mostrar indice do plugin (hex)"), "bDetailsPluginSource");
-
-		ImGui::SeparatorText(L("CompareEquipmentLE (external plugin)", "CompareEquipmentLE (plugin externo)"));
-		{
-			const char *ceIni = "Data\\SKSE\\Plugins\\CompareEquipmentLE.ini";
-			const bool ceLoaded = (GetModuleHandleA("CompareEquipmentLE.dll") != nullptr);
-			ImGui::TextDisabled(ceLoaded
-				? L("Status: loaded (DetailsCard auto-hides while comparing)", "Estado: carregado (DetailsCard esconde-se ao comparar)")
-				: L("Status: not loaded (settings still saved to CompareEquipmentLE.ini)", "Estado: nao carregado (opcoes guardam-se em CompareEquipmentLE.ini)"));
-
-			auto readInt = [ceIni](const char *sec, const char *key, int def) -> int {
-				return (int)GetPrivateProfileIntA(sec, key, def, ceIni);
-			};
-			auto writeInt = [ceIni](const char *sec, const char *key, int val) {
-				char buf[32];
-				sprintf_s(buf, "%d", val);
-				WritePrivateProfileStringA(sec, key, buf, ceIni);
-			};
-
-			bool ceEn = readInt("General", "bEnabled", 1) != 0;
-			if (ImGui::Checkbox(L("Enable CompareEquipmentLE", "Ativar CompareEquipmentLE"), &ceEn))
-				writeInt("General", "bEnabled", ceEn ? 1 : 0);
-
-			bool ceBL = readInt("BetterLooting", "bEnabled", 1) != 0;
-			if (ImGui::Checkbox(L("Use Better Looting selection (QuickLoot)", "Usar selecao do Better Looting (QuickLoot)"), &ceBL))
-				writeInt("BetterLooting", "bEnabled", ceBL ? 1 : 0);
-
-			bool ceWorld = readInt("OutOfMenu", "bEnabled", 1) != 0;
-			if (ImGui::Checkbox(L("Enable in world (crosshair)", "Ativar no mundo (mira)"), &ceWorld))
-				writeInt("OutOfMenu", "bEnabled", ceWorld ? 1 : 0);
-
-			bool ceToggle = readInt("OutOfMenu", "bToggleMode", 1) != 0;
-			if (ImGui::Checkbox(L("Toggle mode (off = hold key)", "Modo alternar (desligado = manter tecla)"), &ceToggle))
-				writeInt("OutOfMenu", "bToggleMode", ceToggle ? 1 : 0);
-
-			int ceScale = readInt("General", "iScale", 100);
-			if (ImGui::SliderInt(L("Compare card scale (%)", "Escala dos cartoes de comparacao (%)"), &ceScale, 50, 200, "%d%%", ImGuiSliderFlags_NoInput))
-				writeInt("General", "iScale", ceScale);
-
-			int ceAlpha = readInt("General", "iBgAlpha", 88);
-			if (ImGui::SliderInt(L("Compare background opacity (%)", "Opacidade do fundo de comparacao (%)"), &ceAlpha, 0, 100, "%d%%", ImGuiSliderFlags_NoInput))
-				writeInt("General", "iBgAlpha", ceAlpha);
-
-			int ceVK = readInt("Controls", "iCompareKeyVK", 86);
-			if (ImGui::SliderInt(L("Compare hotkey (VK code, 86 = V)", "Tecla de comparacao (codigo VK, 86 = V)"), &ceVK, 8, 222, "%d", ImGuiSliderFlags_NoInput))
-				writeInt("Controls", "iCompareKeyVK", ceVK);
-		}
-	}
-
 	void PageCorpses()
 	{
 		ImGui::SeparatorText(L("Lootable corpses", "Cadaveres com loot"));
@@ -685,7 +613,6 @@ namespace
 				if (ImGui::BeginTabItem(L("General", "Geral")))			{ if (ImGui::BeginChild("bl_scroll_gen", ImVec2(0, 0), false, ImGuiWindowFlags_AlwaysVerticalScrollbar)) PageGeneral();	ImGui::EndChild(); ImGui::EndTabItem(); }
 				if (ImGui::BeginTabItem(L("Controls", "Controlos")))	{ if (ImGui::BeginChild("bl_scroll_ctl", ImVec2(0, 0), false, ImGuiWindowFlags_AlwaysVerticalScrollbar)) PageControls();	ImGui::EndChild(); ImGui::EndTabItem(); }
 				if (ImGui::BeginTabItem(L("Highlight", "Realce")))		{ if (ImGui::BeginChild("bl_scroll_hl", ImVec2(0, 0), false, ImGuiWindowFlags_AlwaysVerticalScrollbar)) PageHighlight();	ImGui::EndChild(); ImGui::EndTabItem(); }
-				if (ImGui::BeginTabItem(L("Details", "Detalhes")))		{ if (ImGui::BeginChild("bl_scroll_det", ImVec2(0, 0), false, ImGuiWindowFlags_AlwaysVerticalScrollbar)) PageDetails();	ImGui::EndChild(); ImGui::EndTabItem(); }
 				if (ImGui::BeginTabItem(L("Auto-loot", "Apanhar auto")))	{ if (ImGui::BeginChild("bl_scroll_al", ImVec2(0, 0), false, ImGuiWindowFlags_AlwaysVerticalScrollbar)) PageAutoLoot();	ImGui::EndChild(); ImGui::EndTabItem(); }
 				if (ImGui::BeginTabItem(L("Corpses", "Cadaveres")))		{ if (ImGui::BeginChild("bl_scroll_crp", ImVec2(0, 0), false, ImGuiWindowFlags_AlwaysVerticalScrollbar)) PageCorpses();	ImGui::EndChild(); ImGui::EndTabItem(); }
 				ImGui::EndTabBar();

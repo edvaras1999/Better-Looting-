@@ -120,15 +120,6 @@ struct Settings
 	static int	iHLStyle;				// estilo do realce: 0 = suave melhorado, 1 = contorno fino sem preenchimento
 	static int	iAlphaPassive;			// opacidade (%) no modo passivo antes de selecionar o menu
 	// cartao de detalhes (QuickLoot Details integrado)
-	static bool	bDetailsEnabled;		// ativo por omissao
-	static bool	bDetailsWorld;			// cartao ao apontar para itens soltos no mundo
-	static int	iDetailsSide;			// 0 = esquerda, 1 = direita, 2 = por baixo (omissao)
-	static int	iDetailsScale;			// escala em % (50 a 200)
-	static int	iDetailsBgOpacity;		// opacidade do fundo em % (0 a 100)
-	static bool	bDetailsIcons;			// icones de categoria
-	static bool	bDetailsCompare;		// comparar arma com equipada
-	static int	iDetailsMaxRows;		// maximo de linhas de efeito/descricao (1 a 8)
-	static bool	bDetailsPluginSource;	// mostrar indice do mod/plugin (hex)
 	// idioma do MCM: 0 = English, 1 = Portugues
 	static int	iLanguage;
 

@@ -86,7 +86,7 @@ namespace
 			InterlockedExchange(&s_open, 0);
 
 		ImGui::TextDisabled(CEBridge::IsConnected()
-			? "Better Looting link: CONNECTED (DetailsCard auto-hides while comparing)"
+			? "Better Looting link: CONNECTED"
 			: "Better Looting link: standalone mode");
 
 		if (ImGui::BeginTabBar("CE_Tabs"))
@@ -96,6 +96,7 @@ namespace
 				bool ch = false;
 				ch |= ImGui::Checkbox("Enable Compare Equipment LE", &CECore::g_cfg.bEnabled);
 				ch |= ImGui::Checkbox("Use item icons", &CECore::g_cfg.bUseIcons);
+				ch |= ImGui::Checkbox("Dynamic update (follow selection)", &CECore::g_cfg.bDynamicUpdate);
 				const char *layouts[] = { "Centered", "Upward", "Downward" };
 				ch |= ImGui::Combo("Card layout", &CECore::g_cfg.iLayout, layouts, 3);
 				ch |= ImGui::SliderInt("Scale (%)", &CECore::g_cfg.iScale, 50, 200, "%d%%", ImGuiSliderFlags_NoInput);

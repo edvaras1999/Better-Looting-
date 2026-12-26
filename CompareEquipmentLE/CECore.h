@@ -14,6 +14,7 @@ namespace CECore
 		int  iScale;
 		int  iBgAlpha;
 		int  iVisualPreset;		// 0 = Modern (Badges + Big Numbers), 1 = Minimal (Arrows + Colors)
+		bool bDynamicUpdate;		// atualizar automaticamente ao mudar de item selecionado
 
 		// Em Menus (Inventory / Container / Barter / Gift / Crafting)
 		bool bInMenuEnabled;
@@ -38,7 +39,7 @@ namespace CECore
 		int  iPadMask;			// XInput mask (omissao D-pad Left = 0x0004)
 
 		Config() :
-			bEnabled(true), bUseIcons(true), iMaxRows(4), iLayout(0), iScale(100), iBgAlpha(88), iVisualPreset(0),
+			bEnabled(true), bUseIcons(true), iMaxRows(4), iLayout(0), iScale(100), iBgAlpha(88), iVisualPreset(0), bDynamicUpdate(true),
 			bInMenuEnabled(true), iInMenuOffsetX(590), iInMenuOffsetY(250),
 			bOutOfMenuEnabled(true), bToggleMode(true), iOutMenuOffsetX(450), iOutMenuOffsetY(250),
 			bUseBetterLooting(true), iBLOffsetX(120), iBLOffsetY(320),

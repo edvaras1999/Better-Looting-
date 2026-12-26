@@ -67,6 +67,8 @@ namespace CECore
 		g_cfg.iLayout           = GetPrivateProfileIntA("General", "iLayout", 0, p);
 		g_cfg.iScale            = GetPrivateProfileIntA("General", "iScale", 100, p);
 		g_cfg.iBgAlpha          = GetPrivateProfileIntA("General", "iBgAlpha", 88, p);
+		g_cfg.iVisualPreset     = GetPrivateProfileIntA("General", "iVisualPreset", 0, p);
+		g_cfg.bDynamicUpdate    = GetPrivateProfileIntA("General", "bDynamicUpdate", 1, p) != 0;
 
 		g_cfg.bInMenuEnabled    = GetPrivateProfileIntA("InMenu", "bEnabled", 1, p) != 0;
 		g_cfg.iInMenuOffsetX    = GetPrivateProfileIntA("InMenu", "iOffsetX", 590, p);
@@ -108,6 +110,8 @@ namespace CECore
 		WriteInt("General", "iLayout", g_cfg.iLayout, p);
 		WriteInt("General", "iScale", g_cfg.iScale, p);
 		WriteInt("General", "iBgAlpha", g_cfg.iBgAlpha, p);
+		WriteInt("General", "iVisualPreset", g_cfg.iVisualPreset, p);
+		WriteInt("General", "bDynamicUpdate", g_cfg.bDynamicUpdate ? 1 : 0, p);
 
 		WriteInt("InMenu", "bEnabled", g_cfg.bInMenuEnabled ? 1 : 0, p);
 		WriteInt("InMenu", "iOffsetX", g_cfg.iInMenuOffsetX, p);
@@ -256,13 +260,52 @@ namespace CECore
 		return "default_armor";
 	}
 
-	static UInt32 GetQualityColor(SInt32 value)
+	static bool ExtractEffects(TESForm *form, std::string &out)
 	{
-		if (value >= 1500) return 0xFFAA33; // Legendary (amber)
-		if (value >= 600)  return 0xCC77FF; // Epic (purple)
-		if (value >= 250)  return 0x55AAFF; // Rare (blue)
-		if (value >= 100)  return 0x55EE88; // Uncommon (green)
-		return 0xFFFFFF;                    // Common (white)
+		out.clear();
+		if (!form)
+			return false;
+		TESEnchantableForm *ef = DYNAMIC_CAST<TESEnchantableForm *>(form);
+		if (!ef || !ef->enchantment)
+			return false;
+
+		EnchantmentItem *ench = ef->enchantment;
+		const UInt32 count = ench->effectItemList.size();
+		const int maxRows = (g_cfg.iMaxRows > 0) ? g_cfg.iMaxRows : 4;
+		int added = 0;
+		for (UInt32 i = 0; i < count && added < maxRows; ++i)
+		{
+			MagicItem::EffectItem *eff = nullptr;
+			if (!ench->effectItemList.GetAt(i, eff) || !eff || !eff->mgef)
+				continue;
+			TESFullName *fn = DYNAMIC_CAST<TESFullName *>(eff->mgef);
+			if (!fn || !fn->GetFullName() || !fn->GetFullName()[0])
+				continue;
+
+			char buf[160];
+			if (eff->magnitude > 0.0f && eff->duration > 0)
+				sprintf_s(buf, "%s %.0f (%us)", fn->GetFullName(), eff->magnitude, (unsigned)eff->duration);
+			else if (eff->magnitude > 0.0f)
+				sprintf_s(buf, "%s %.0f", fn->GetFullName(), eff->magnitude);
+			else
+				sprintf_s(buf, "%s", fn->GetFullName());
+
+			if (!out.empty())
+				out += "\n";
+			out += buf;
+			added++;
+		}
+		return !out.empty();
+	}
+
+	static UInt32 GetQualityColor(SInt32 value, bool isEnchanted)
+	{
+		if (value >= 1000) return 0xFFAA33;                // Legendary (amber)
+		if (value >= 400 || (isEnchanted && value >= 250))
+			return 0xCC77FF;                               // Epic (purple)
+		if (isEnchanted || value >= 150) return 0x55AAFF;  // Rare (blue)
+		if (value >= 50) return 0x55EE88;                  // Uncommon (green)
+		return 0xFFFFFF;                                   // Common (white)
 	}
 
 	static void FillDetails(CEItemDetails &d, TESForm *form, SInt32 value, const char *overrideName, const char *slotOverride)
@@ -273,7 +316,8 @@ namespace CECore
 
 		d.valid = true;
 		d.value = value;
-		d.iconColor = GetQualityColor(value);
+		const bool isEnchanted = ExtractEffects(form, d.effects);
+		d.iconColor = GetQualityColor(value, isEnchanted);
 		if (overrideName && overrideName[0])
 			d.name = overrideName;
 		else
@@ -437,6 +481,63 @@ namespace CECore
 			mm->IsMenuOpen(h->tweenMenu);
 	}
 
+	static UInt32 s_lastShownFormID = 0;
+
+	static bool ResolveCurrentTarget(TESForm *&outForm, SInt32 &outVal, const char *&outName, int &outX, int &outY)
+	{
+		outForm = nullptr;
+		outVal = 0;
+		outName = nullptr;
+		outX = g_cfg.iOutMenuOffsetX;
+		outY = g_cfg.iOutMenuOffsetY;
+
+		MenuManager *mm = MenuManager::GetSingleton();
+		if (!mm || IsBlockingMenuOpen(mm))
+			return false;
+
+		if (g_cfg.bInMenuEnabled)
+		{
+			static const char *kMenus[4] = { "InventoryMenu", "ContainerMenu", "BarterMenu", "GiftMenu" };
+			for (int i = 0; i < 4; ++i)
+			{
+				if (TryReadSelectedFromItemMenu(kMenus[i], outForm, outVal))
+				{
+					outX = g_cfg.iInMenuOffsetX;
+					outY = g_cfg.iInMenuOffsetY;
+					break;
+				}
+			}
+		}
+
+		CEBridge::SelectedItem blItem;
+		if (!outForm && g_cfg.bUseBetterLooting && CEBridge::GetSelectedLootItem(blItem))
+		{
+			outForm = TESForm::LookupByID(blItem.formID);
+			outVal = blItem.value;
+			outName = blItem.name;
+			outX = g_cfg.iBLOffsetX;
+			outY = g_cfg.iBLOffsetY;
+		}
+
+		if (!outForm && g_cfg.bOutOfMenuEnabled && mm->numPauseGame == 0)
+		{
+			CrosshairRefHandleHolder *holder = CrosshairRefHandleHolder::GetSingleton();
+			if (holder && holder->CrosshairRefHandle() != g_invalidRefHandle)
+			{
+				TESObjectREFRPtr refPtr;
+				if (TESObjectREFR::LookupByHandle(holder->CrosshairRefHandle(), refPtr) && refPtr && refPtr->baseForm)
+				{
+					outForm = refPtr->baseForm;
+					TESValueForm *vf = DYNAMIC_CAST<TESValueForm *>(outForm);
+					outVal = vf ? (SInt32)vf->value : 0;
+					outName = refPtr->GetReferenceName();
+				}
+			}
+		}
+
+		return (outForm && (outForm->IsWeapon() || outForm->IsArmor()));
+	}
+
 	static bool BuildAndShowComparison()
 	{
 		MenuManager *mm = MenuManager::GetSingleton();
@@ -514,6 +615,7 @@ namespace CECore
 		const char *actorName = actor->GetReferenceName();
 		_MESSAGE("CompareEquipmentLE: comparar '%s' vs %u equipado(s) (offset=%d,%d)",
 			sel.name.c_str(), (unsigned)equipped.size(), ox, oy);
+		s_lastShownFormID = selForm->formID;
 		CompareEquipmentMenuLE::ShowComparison(
 			(actorName && actorName[0]) ? actorName : "Player",
 			sel, equipped, ox, oy, g_cfg.iScale, g_cfg.iBgAlpha, g_cfg.iLayout, g_cfg.iMaxRows, g_cfg.iVisualPreset);
@@ -657,6 +759,8 @@ namespace CECore
 		virtual void Dispose() override { delete this; }
 	};
 
+	static LONG s_dynTaskPending = 0;
+
 	class CompareActionUITask : public UIDelegate
 	{
 	public:
@@ -664,9 +768,36 @@ namespace CECore
 		{
 			InterlockedExchange(&s_compareTaskPending, 0);
 			if (CompareEquipmentMenuLE::IsShowing())
+			{
+				s_lastShownFormID = 0;
 				CompareEquipmentMenuLE::Hide();
+			}
 			else if (!BuildAndShowComparison())
 				_MESSAGE("CompareEquipmentLE: tecla %d premida, mas nenhum item arma/armadura selecionado", g_cfg.iCompareKeyVK);
+		}
+		virtual void Dispose() override { delete this; }
+	};
+
+	class DynamicUpdateUITask : public UIDelegate
+	{
+	public:
+		virtual void Run() override
+		{
+			InterlockedExchange(&s_dynTaskPending, 0);
+			if (!g_cfg.bDynamicUpdate || !CompareEquipmentMenuLE::IsShowing())
+				return;
+			TESForm *f = nullptr;
+			SInt32 v = 0;
+			const char *nm = nullptr;
+			int ox = 0, oy = 0;
+			if (!ResolveCurrentTarget(f, v, nm, ox, oy))
+			{
+				s_lastShownFormID = 0;
+				CompareEquipmentMenuLE::Hide();
+				return;
+			}
+			if (f->formID != s_lastShownFormID)
+				BuildAndShowComparison();
 		}
 		virtual void Dispose() override { delete this; }
 	};
@@ -769,9 +900,24 @@ namespace CECore
 			}
 			else if (!isDown && wasDown && !g_cfg.bToggleMode && CompareEquipmentMenuLE::IsShowing())
 			{
+				s_lastShownFormID = 0;
 				CompareEquipmentMenuLE::Hide();
 			}
-			wasDown = isDown;
+		\wasDown = isDown;
+
+			static DWORD s_lastDynCheck = 0;
+			static DWORD s_lastDynQueue = 0;
+			if (g_cfg.bDynamicUpdate && CompareEquipmentMenuLE::IsShowing() && (now - s_lastDynCheck > 180))
+			{
+				s_lastDynCheck = now;
+				if (s_dynTaskPending && (now - s_lastDynQueue) > 1500)
+					InterlockedExchange(&s_dynTaskPending, 0);
+				if (InterlockedCompareExchange(&s_dynTaskPending, 1, 0) == 0)
+				{
+					s_lastDynQueue = now;
+					QueueUITaskSafe(new DynamicUpdateUITask());
+				}
+			}
 		}
 		return 0;
 	}

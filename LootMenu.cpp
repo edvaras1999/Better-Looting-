@@ -1,5 +1,5 @@
 ﻿#include "LootMenu.h"
-#include "DetailsCard.h"
+#include "CompareBridge.h"
 #include "Settings.h"
 #include "Highlight.h"
 #include "Equip.h"
@@ -604,11 +604,6 @@ bool LootMenu::CanOpen(TESObjectREFR *a_ref)
 
 	// player is grabbing / in favor state / in killmove
 	if (g_thePlayer->GetGrabbedRef() || g_thePlayer->GetActorInFavorState() || g_thePlayer->IsInKillMove())
-		return false;
-
-	bool bAnimationDriven;
-	static BSFixedString strAnimationDriven = "bAnimationDriven";
-	if (g_thePlayer->GetAnimationVariableBool(strAnimationDriven, bAnimationDriven) && bAnimationDriven)
 		return false;
 
 	// in combat
@@ -1826,12 +1821,10 @@ void LootMenu::UI_Open(GFxMovieView *a_view)
 	GFxValue shown(true);
 	a_view->SetVariable("_root.lootMenu._visible", shown);
 
-	// atualiza o cartao de detalhes para o item selecionado
-	const bool passiveInactive = (Settings::iLootMode == 1 && !m_engaged);
 	if (m_selectedIndex >= 0 && m_selectedIndex < (SInt32)m_items.size())
-		DetailsCardMenu::UpdateFromLootMenu(&m_items[m_selectedIndex], m_containerRef, true, passiveInactive);
+		CompareBridge::PublishSelection(&m_items[m_selectedIndex], true);
 	else
-		DetailsCardMenu::Clear();
+		CompareBridge::PublishSelection(nullptr, false);
 }
 
 
@@ -1858,7 +1851,7 @@ void LootMenu::UI_ButtonBar(GFxMovieView *a_view)
 	}
 
 	if (m_selectedIndex >= 0 && m_selectedIndex < (SInt32)m_items.size())
-		DetailsCardMenu::UpdateFromLootMenu(&m_items[m_selectedIndex], m_containerRef, true, (Settings::iLootMode == 1 && !m_engaged));
+		CompareBridge::PublishSelection(&m_items[m_selectedIndex], true);
 
 	// modo passivo, menu ainda nao selecionado: so a dica de como o selecionar
 	if (Settings::iLootMode == 1 && !m_engaged)
@@ -2015,13 +2008,13 @@ void LootMenu::UI_Close(GFxMovieView *a_view)
 {
 	BSSpinLockGuard guard(ms_lock);
 
-	// Evita corrida: se o menu ja foi reaberto antes deste UI_Close correr, nao esconder nem limpar o DetailsCard
+	// Evita corrida: se o menu ja foi reaberto antes deste UI_Close correr, nao esconder
 	if (m_containerRef != nullptr)
 		return;
 
 	GFxValue hidden(false);
 	a_view->SetVariable("_root.lootMenu._visible", hidden);
-	DetailsCardMenu::Clear();
+	CompareBridge::PublishSelection(nullptr, false);
 }
 
 
@@ -2037,11 +2030,10 @@ void LootMenu::UI_SetIndex(GFxMovieView *a_view)
 
 	GFxValue index = (double)m_selectedIndex;
 	a_view->SetVariable("_root.lootMenu.itemList.selectedIndex", index);
-	const bool passiveInactive = (Settings::iLootMode == 1 && !m_engaged);
 	if (m_containerRef && m_selectedIndex >= 0 && m_selectedIndex < (SInt32)m_items.size())
-		DetailsCardMenu::UpdateFromLootMenu(&m_items[m_selectedIndex], m_containerRef, true, passiveInactive);
+		CompareBridge::PublishSelection(&m_items[m_selectedIndex], true);
 	else
-		DetailsCardMenu::Clear();
+		CompareBridge::PublishSelection(nullptr, false);
 }
 
 

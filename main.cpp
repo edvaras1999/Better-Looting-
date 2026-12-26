@@ -3,7 +3,6 @@
 #include <SKSE/DebugLog.h>
 #include <SKSE/GameRTTI.h>
 #include "LootMenu.h"
-#include "DetailsCard.h"
 #include "Settings.h"
 #include "Console.h"
 #include "Hooks.h"
@@ -72,7 +71,6 @@ public:
 		Khaos::Init();
 #endif
 
-		DetailsCardMenu::Install();
 		if (LootMenu::Install())
 		{
 			Hooks::Install();

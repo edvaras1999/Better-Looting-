@@ -140,9 +140,9 @@ namespace
 		SetSwfVarStr(host.view, p + "ce_normalWrapperEnd", "</font>");
 		SetSwfVarStr(host.view, p + "ce_diffTypeWrapperStart", "<font color='#FFD700'>");
 		SetSwfVarStr(host.view, p + "ce_diffTypeWrapperEnd", "</font>");
-		SetSwfVarNum(host.view, p + "ce_diffOffset", 6.0);
-		SetSwfVarNum(host.view, p + "ce_valueOffset", 4.0);
-		SetSwfVarNum(host.view, p + "ce_columnTwoOffset", 140.0);
+		SetSwfVarNum(host.view, p + "ce_diffOffset", 4.0);
+		SetSwfVarNum(host.view, p + "ce_valueOffset", 2.0);
+		SetSwfVarNum(host.view, p + "ce_columnTwoOffset", 105.0);
 		SetSwfVarNum(host.view, p + "ce_SPACING_FROM_SELECTED", 5.0);
 		SetSwfVarNum(host.view, p + "ce_SPACING_BETWEEN_EQUIPPED_X", 5.0);
 		SetSwfVarNum(host.view, p + "ce_SPACING_BETWEEN_EQUIPPED_Y", 5.0);
