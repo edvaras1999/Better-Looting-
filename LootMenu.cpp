@@ -1,5 +1,6 @@
 ﻿#include "LootMenu.h"
 #include "CompareBridge.h"
+#include <Skyrim/FileIO/TESDataHandler.h>
 #include "Settings.h"
 #include "Highlight.h"
 #include "Equip.h"
@@ -88,6 +89,22 @@ public:
 			{
 				BGSEntryPointFunctionDataActivateChoice *activateChoice = (BGSEntryPointFunctionDataActivateChoice*)entryPoint->functionData;
 				BGSPerk *perk = entryPoint->perk;
+
+				// Ignora o perk AO_AnimPerk do Immersive Interactions (LE) (0x000802)
+				// que interceta Activate quando a arma esta guardada e bloqueava o QuickLoot.
+				if (perk)
+				{
+					static bool s_iiChecked = false;
+					static UInt8 s_iiModIdx = 0xFF;
+					if (!s_iiChecked)
+					{
+						s_iiChecked = true;
+						TESDataHandler *dh = TESDataHandler::GetSingleton();
+						s_iiModIdx = dh ? dh->GetModIndex("ImmersiveInteractions.esp") : 0xFF;
+					}
+					if (s_iiModIdx != 0xFF && (perk->formID >> 24) == s_iiModIdx && (perk->formID & 0x00FFFFFF) == 0x000802)
+						return 1;
+				}
 
 				if ((activateChoice->flags & BGSEntryPointFunctionDataActivateChoice::kFlag_RunImmediately) == 0)
 				{
