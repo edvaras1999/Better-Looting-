@@ -1,6 +1,7 @@
 ﻿#include "LootMenu.h"
 #include "CompareBridge.h"
 #include <Skyrim/FileIO/TESDataHandler.h>
+#include <Skyrim/Animation/IAnimationGraphManagerHolder.h>
 #include "Settings.h"
 #include "Highlight.h"
 #include "Equip.h"
@@ -27,6 +28,7 @@
 
 
 static void QueueUITask(void (LootMenu::*fn)(GFxMovieView *));
+static void StopIIAnim();
 
 LootMenu * LootMenu::ms_pSingleton = nullptr;
 BSSpinLock LootMenu::ms_lock;
@@ -1190,7 +1192,7 @@ namespace
 		ResolveII();
 		if (s_iiModIdx == 0xFF || !g_thePlayer)
 			return false;
-		if (g_thePlayer->actorState.IsWeaponDrawn())
+		if (g_thePlayer->IsWeaponDrawn())
 			return false;
 		if (g_thePlayer->IsInCombat())
 			return false;
@@ -1221,7 +1223,7 @@ namespace
 		if (!s_iiAnimActive || (now - s_iiLastTriggerMs) >= 420)
 		{
 			static BSFixedString s_evTake("AO_IdleTake");
-			g_thePlayer->NotifyAnimationGraph(s_evTake);
+			static_cast<IAnimationGraphManagerHolder *>(g_thePlayer)->SendAnimationEvent(s_evTake);
 			s_iiLastTriggerMs = now;
 		}
 
@@ -1229,19 +1231,20 @@ namespace
 		s_iiAnimStopMs = now + 700;
 	}
 
-	static void StopIIAnim()
+}
+
+static void StopIIAnim()
+{
+	s_iiPendingLoot.active = false;
+	if (!s_iiAnimActive)
+		return;
+	s_iiAnimActive = false;
+	if (s_iiDogUp)
+		s_iiDogUp->value = 0.0f;
+	if (g_thePlayer)
 	{
-		s_iiPendingLoot.active = false;
-		if (!s_iiAnimActive)
-			return;
-		s_iiAnimActive = false;
-		if (s_iiDogUp)
-			s_iiDogUp->value = 0.0f;
-		if (g_thePlayer)
-		{
-			static BSFixedString s_evStop("OffsetStop");
-			g_thePlayer->NotifyAnimationGraph(s_evStop);
-		}
+		static BSFixedString s_evStop("OffsetStop");
+		static_cast<IAnimationGraphManagerHolder *>(g_thePlayer)->SendAnimationEvent(s_evStop);
 	}
 }
 
