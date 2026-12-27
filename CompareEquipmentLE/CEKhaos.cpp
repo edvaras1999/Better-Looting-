@@ -13,6 +13,7 @@
 #include "CECore.h"
 #include "CEBridge.h"
 #include "KhaosAPI.h"
+#include "KhaosIntegrator.h"
 #include "KhaosThemeAPI.h"
 
 #include "imgui.h"
@@ -305,3 +306,148 @@ KHAOS_ABI bool KHAOS_ProcessWndProc(void *hwnd, unsigned int message, std::uintp
 	LeaveCriticalSection(&s_lock);
 	return res;
 }
+
+
+// =====================================================================
+// KHA-OS Nordic 6.1 Settings Registration (Deno46 & Mhacks79 SDK)
+// =====================================================================
+namespace CENordic
+{
+	using namespace KhaosUI;
+
+	enum Id : unsigned
+	{
+		Enabled = 1, UseIcons, DynamicUpdate, VisualPreset, Layout, Scale, BgAlpha, MaxRows,
+		InMenuEnabled, InMenuOffsetX, InMenuOffsetY,
+		OutOfMenuEnabled, ToggleMode, OutMenuOffsetX, OutMenuOffsetY,
+		UseBetterLooting, BLOffsetX, BLOffsetY,
+		CompareKeyVK, ReloadHoldMs,
+		ActReload, ActReset
+	};
+
+	const char *const kLayouts[] = { "Centered", "Upward", "Downward" };
+	const char *const kPresets[] = { "Modern (Big Numbers)", "Minimal (Compact)" };
+
+	float __cdecl Read(unsigned id)
+	{
+		switch (id)
+		{
+		case Enabled:          return CECore::g_cfg.bEnabled ? 1.0f : 0.0f;
+		case UseIcons:         return CECore::g_cfg.bUseIcons ? 1.0f : 0.0f;
+		case DynamicUpdate:    return CECore::g_cfg.bDynamicUpdate ? 1.0f : 0.0f;
+		case VisualPreset:     return (float)CECore::g_cfg.iVisualPreset;
+		case Layout:           return (float)CECore::g_cfg.iLayout;
+		case Scale:            return (float)CECore::g_cfg.iScale;
+		case BgAlpha:          return (float)CECore::g_cfg.iBgAlpha;
+		case MaxRows:          return (float)CECore::g_cfg.iMaxRows;
+		case InMenuEnabled:    return CECore::g_cfg.bInMenuEnabled ? 1.0f : 0.0f;
+		case InMenuOffsetX:    return (float)CECore::g_cfg.iInMenuOffsetX;
+		case InMenuOffsetY:    return (float)CECore::g_cfg.iInMenuOffsetY;
+		case OutOfMenuEnabled: return CECore::g_cfg.bOutOfMenuEnabled ? 1.0f : 0.0f;
+		case ToggleMode:       return CECore::g_cfg.bToggleMode ? 1.0f : 0.0f;
+		case OutMenuOffsetX:   return (float)CECore::g_cfg.iOutMenuOffsetX;
+		case OutMenuOffsetY:   return (float)CECore::g_cfg.iOutMenuOffsetY;
+		case UseBetterLooting: return CECore::g_cfg.bUseBetterLooting ? 1.0f : 0.0f;
+		case BLOffsetX:        return (float)CECore::g_cfg.iBLOffsetX;
+		case BLOffsetY:        return (float)CECore::g_cfg.iBLOffsetY;
+		case CompareKeyVK:     return (float)CECore::g_cfg.iCompareKeyVK;
+		case ReloadHoldMs:     return (float)CECore::g_cfg.iReloadHoldMs;
+		default:               return 0.0f;
+		}
+	}
+
+	void __cdecl Write(unsigned id, float value)
+	{
+		const bool b = (value >= 0.5f);
+		const int  iv = (int)(value + (value >= 0.0f ? 0.5f : -0.5f));
+		switch (id)
+		{
+		case Enabled:          CECore::g_cfg.bEnabled = b; break;
+		case UseIcons:         CECore::g_cfg.bUseIcons = b; break;
+		case DynamicUpdate:    CECore::g_cfg.bDynamicUpdate = b; break;
+		case VisualPreset:     CECore::g_cfg.iVisualPreset = (iv < 0 ? 0 : (iv > 1 ? 1 : iv)); break;
+		case Layout:           CECore::g_cfg.iLayout = (iv < 0 ? 0 : (iv > 2 ? 2 : iv)); break;
+		case Scale:            CECore::g_cfg.iScale = (iv < 50 ? 50 : (iv > 200 ? 200 : iv)); break;
+		case BgAlpha:          CECore::g_cfg.iBgAlpha = (iv < 0 ? 0 : (iv > 100 ? 100 : iv)); break;
+		case MaxRows:          CECore::g_cfg.iMaxRows = (iv < 1 ? 1 : (iv > 4 ? 4 : iv)); break;
+		case InMenuEnabled:    CECore::g_cfg.bInMenuEnabled = b; break;
+		case InMenuOffsetX:    CECore::g_cfg.iInMenuOffsetX = iv; break;
+		case InMenuOffsetY:    CECore::g_cfg.iInMenuOffsetY = iv; break;
+		case OutOfMenuEnabled: CECore::g_cfg.bOutOfMenuEnabled = b; break;
+		case ToggleMode:       CECore::g_cfg.bToggleMode = b; break;
+		case OutMenuOffsetX:   CECore::g_cfg.iOutMenuOffsetX = iv; break;
+		case OutMenuOffsetY:   CECore::g_cfg.iOutMenuOffsetY = iv; break;
+		case UseBetterLooting: CECore::g_cfg.bUseBetterLooting = b; break;
+		case BLOffsetX:        CECore::g_cfg.iBLOffsetX = iv; break;
+		case BLOffsetY:        CECore::g_cfg.iBLOffsetY = iv; break;
+		case CompareKeyVK:     CECore::g_cfg.iCompareKeyVK = iv; break;
+		case ReloadHoldMs:     CECore::g_cfg.iReloadHoldMs = iv; break;
+		case ActReload:        CECore::LoadConfig(); return;
+		case ActReset:         CECore::g_cfg = CECore::Config(); CECore::SaveConfig(); return;
+		default: return;
+		}
+		CECore::SaveConfig();
+	}
+
+	const Setting kGenCore[] = {
+		{ Enabled,       "Enable Compare Equipment LE",  Check },
+		{ UseIcons,      "Use item icons",               Check },
+		{ DynamicUpdate, "Dynamic update on selection",  Check },
+		{ VisualPreset,  "Visual preset",                Choice, 0, 0, kPresets, Count(kPresets) },
+		{ Layout,        "Card layout",                  Choice, 0, 0, kLayouts, Count(kLayouts) },
+		{ Scale,         "Scale (%)",                    Slider, 50, 200 },
+		{ BgAlpha,       "Background opacity (%)",       Slider, 0, 100 },
+		{ MaxRows,       "Max effect rows",              Slider, 1, 4 },
+	};
+	const Setting kMenuSet[] = {
+		{ InMenuEnabled, "Enable in item menus",         Check },
+		{ InMenuOffsetX, "Offset X",                     Slider, 0, 1280 },
+		{ InMenuOffsetY, "Offset Y",                     Slider, 0, 720 },
+	};
+	const Setting kWorldSet[] = {
+		{ OutOfMenuEnabled, "Enable on world crosshair", Check },
+		{ ToggleMode,       "Toggle mode (off = hold)",  Check },
+		{ OutMenuOffsetX,   "Offset X",                  Slider, 0, 1280 },
+		{ OutMenuOffsetY,   "Offset Y",                  Slider, 0, 720 },
+	};
+	const Setting kBLSet[] = {
+		{ UseBetterLooting, "Read QuickLoot selection",  Check },
+		{ BLOffsetX,        "Offset X",                  Slider, 0, 1280 },
+		{ BLOffsetY,        "Offset Y",                  Slider, 0, 720 },
+	};
+	const Setting kCtrlSet[] = {
+		{ CompareKeyVK, "Hotkey VK code (86 = V)",       Slider, 8, 222 },
+		{ ReloadHoldMs, "Reload INI hold (ms)",          Slider, 0, 5000 },
+	};
+	const Setting kActSet[] = {
+		{ ActReload, "Reload INI now",                   Action },
+		{ ActReset,  "Restore defaults",                 Action },
+	};
+
+	const Group kGeneralGroups[] = { { "CORE", kGenCore, Count(kGenCore), 0 } };
+	const Group kMenuGroups[]    = { { "INVENTORY / CONTAINER", kMenuSet, Count(kMenuSet), 0 } };
+	const Group kWorldGroups[]   = {
+		{ "WORLD CROSSHAIR", kWorldSet, Count(kWorldSet), 0 },
+		{ "BETTER LOOTING",  kBLSet,    Count(kBLSet),    1 },
+	};
+	const Group kCtrlGroups[]    = {
+		{ "CONTROLS", kCtrlSet, Count(kCtrlSet), 0 },
+		{ "PROFILE",  kActSet,  Count(kActSet),  1 },
+	};
+
+	const Tab kTabs[] = {
+		{ "General",      kGeneralGroups, Count(kGeneralGroups) },
+		{ "In Menus",     kMenuGroups,    Count(kMenuGroups) },
+		{ "World & Loot", kWorldGroups,   Count(kWorldGroups) },
+		{ "Controls",     kCtrlGroups,    Count(kCtrlGroups) },
+	};
+
+	const Page kPage = {
+		1, sizeof(Page),
+		"SIDE-BY-SIDE EQUIPMENT COMPARISON   /   KHA-OS NORDIC",
+		"VERSION 2.0",
+		kTabs, Count(kTabs),
+		Read, Write
+	};
+}
+KHAOS_REGISTER_SETTINGS(CENordic::kPage)

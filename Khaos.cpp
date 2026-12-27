@@ -27,6 +27,7 @@
 
 #include "Khaos.h"
 #include "KhaosAPI.h"
+#include "KhaosIntegrator.h"
 #include "KhaosThemeAPI.h"
 #include "Settings.h"
 #include "AutoLoot.h"
@@ -941,3 +942,333 @@ KHAOS_ABI bool KHAOS_ProcessWndProc(void *hwnd, unsigned int message, std::uintp
 	LeaveCriticalSection(&s_lock);
 	return result;
 }
+
+
+// =====================================================================
+// KHA-OS Nordic 6.1 Settings Registration (Deno46 & Mhacks79 SDK)
+// =====================================================================
+namespace BLNordic
+{
+	using namespace KhaosUI;
+
+	enum Id : unsigned
+	{
+		// General - Core
+		DisableInCombat = 1, DisableTheft, DisablePickpocketing, DisableIfEmpty, CloseIfEmpty,
+		LootMode, KeepOpenNear, KeepOpenDistance,
+		// General - Display
+		Visual, ShowValue, ShowWeight, ShowValuePerWeight, ShowItemIcons,
+		ShowPickpocketChance, SmartItemColors, BlockTakeAllOverweight,
+		// Layout
+		AnchorX, AnchorY, OffsetX, OffsetY,
+		Scale, MaxLines, MinLines, ItemLimit, AlphaNormal, AlphaPassive, AlphaEmpty,
+		SortBy, SortByCategory, SortDescending, SortWeightlessFirst,
+		// Highlight
+		HLModule, HLEnabled, HLStyle, HLRedStealable, HLIgnoreUnnamed, HLFillPercent,
+		HLCorpses, HLCorpseHideSearched, HLCorpseGlow, HLCorpseMaxDist,
+		HLScanEnabled, HLScanRadius, HLScanHoldMs, HLScanMs, HLScanMax,
+		HLCorpseFilter, HLCFQuest, HLCFKey, HLCFEnchanted, HLCFBooks, HLCFConsumables, HLCMinValue, HLCorpseAlways,
+		// Auto-Loot
+		AutoLoot, ALAlways, ALPickupRadius, ALMaxPerTick, ALTimedMinutes, ALHoldMs, ALMassHoldMs,
+		// Advanced
+		SearchHoldMs, EngageByScroll, Language, ForceAnsi, UseConsole, HLDebug,
+		ActSave, ActReset
+	};
+
+	const char *const kLootModes[]  = { "Normal (Immediate)", "Passive (Press to Engage)" };
+	const char *const kVisuals[]    = { "Redesigned (Modern)", "IE Style (Classic)" };
+	const char *const kAnchorX[]    = { "Left", "Center", "Right" };
+	const char *const kAnchorY[]    = { "Top", "Center", "Bottom" };
+	const char *const kSortBy[]     = { "Name", "Value", "Weight", "Value/Weight" };
+	const char *const kHLStyles[]   = { "Classic", "Outline" };
+	const char *const kGlowColors[] = { "White", "Blue", "Cyan", "Green", "Gold", "Purple", "Red" };
+	const char *const kLangs[]      = { "English", "Portugues" };
+
+	float __cdecl Read(unsigned id)
+	{
+		switch (id)
+		{
+		case DisableInCombat:        return Settings::bDisableInCombat ? 1.0f : 0.0f;
+		case DisableTheft:           return Settings::bDisableTheft ? 1.0f : 0.0f;
+		case DisablePickpocketing:   return Settings::bDisablePickpocketing ? 1.0f : 0.0f;
+		case DisableIfEmpty:         return Settings::bDisableIfEmpty ? 1.0f : 0.0f;
+		case CloseIfEmpty:           return Settings::bCloseIfEmpty ? 1.0f : 0.0f;
+		case LootMode:               return (float)Settings::iLootMode;
+		case KeepOpenNear:           return Settings::bKeepOpenNear ? 1.0f : 0.0f;
+		case KeepOpenDistance:       return (float)Settings::iKeepOpenDistance;
+		case Visual:                 return (float)Settings::iVisual;
+		case ShowValue:              return Settings::bShowValue ? 1.0f : 0.0f;
+		case ShowWeight:             return Settings::bShowWeight ? 1.0f : 0.0f;
+		case ShowValuePerWeight:     return Settings::bShowValuePerWeight ? 1.0f : 0.0f;
+		case ShowItemIcons:          return Settings::bShowItemIcons ? 1.0f : 0.0f;
+		case ShowPickpocketChance:   return Settings::bShowPickpocketChance ? 1.0f : 0.0f;
+		case SmartItemColors:        return Settings::bSmartItemColors ? 1.0f : 0.0f;
+		case BlockTakeAllOverweight: return Settings::bBlockTakeAllOverweight ? 1.0f : 0.0f;
+
+		case AnchorX:                return (float)Settings::iAnchorX;
+		case AnchorY:                return (float)Settings::iAnchorY;
+		case OffsetX:                return (float)Settings::iOffsetX;
+		case OffsetY:                return (float)Settings::iOffsetY;
+		case Scale:                  return (float)Settings::iScale;
+		case MaxLines:               return (float)Settings::iMaxLines;
+		case MinLines:               return (float)Settings::iMinLines;
+		case ItemLimit:              return (float)Settings::iItemLimit;
+		case AlphaNormal:            return (float)Settings::iAlphaNormal;
+		case AlphaPassive:           return (float)Settings::iAlphaPassive;
+		case AlphaEmpty:             return (float)Settings::iAlphaEmpty;
+		case SortBy:                 return (float)Settings::iSortBy;
+		case SortByCategory:         return Settings::bSortByCategory ? 1.0f : 0.0f;
+		case SortDescending:         return Settings::bSortDescending ? 1.0f : 0.0f;
+		case SortWeightlessFirst:    return Settings::bSortWeightlessFirst ? 1.0f : 0.0f;
+
+		case HLModule:               return Settings::bHLModule ? 1.0f : 0.0f;
+		case HLEnabled:              return Settings::bHLEnabled ? 1.0f : 0.0f;
+		case HLStyle:                return (float)Settings::iHLStyle;
+		case HLRedStealable:         return Settings::bHLRedStealable ? 1.0f : 0.0f;
+		case HLIgnoreUnnamed:        return Settings::bHLIgnoreUnnamed ? 1.0f : 0.0f;
+		case HLFillPercent:          return (float)Settings::iHLFillPercent;
+		case HLCorpses:              return Settings::bHLCorpses ? 1.0f : 0.0f;
+		case HLCorpseHideSearched:   return Settings::bHLCorpseHideSearched ? 1.0f : 0.0f;
+		case HLCorpseGlow:           return (float)Settings::iHLCorpseGlow;
+		case HLCorpseMaxDist:        return (float)Settings::iHLCorpseMaxDist;
+		case HLScanEnabled:          return Settings::bHLScanEnabled ? 1.0f : 0.0f;
+		case HLScanRadius:           return (float)Settings::iHLScanRadius;
+		case HLScanHoldMs:           return (float)Settings::iHLScanHoldMs;
+		case HLScanMs:               return (float)Settings::iHLScanMs;
+		case HLScanMax:              return (float)Settings::iHLScanMax;
+		case HLCorpseFilter:         return Settings::bHLCorpseFilter ? 1.0f : 0.0f;
+		case HLCFQuest:              return Settings::bHLCFQuest ? 1.0f : 0.0f;
+		case HLCFKey:                return Settings::bHLCFKey ? 1.0f : 0.0f;
+		case HLCFEnchanted:          return Settings::bHLCFEnchanted ? 1.0f : 0.0f;
+		case HLCFBooks:              return Settings::bHLCFBooks ? 1.0f : 0.0f;
+		case HLCFConsumables:        return Settings::bHLCFConsumables ? 1.0f : 0.0f;
+		case HLCMinValue:            return (float)Settings::iHLCMinValue;
+		case HLCorpseAlways:         return Settings::bHLCorpseAlways ? 1.0f : 0.0f;
+
+		case AutoLoot:               return Settings::bAutoLoot ? 1.0f : 0.0f;
+		case ALAlways:               return Settings::bALAlways ? 1.0f : 0.0f;
+		case ALPickupRadius:         return (float)Settings::iALPickupRadius;
+		case ALMaxPerTick:           return (float)Settings::iALMaxPerTick;
+		case ALTimedMinutes:         return (float)Settings::iALTimedMinutes;
+		case ALHoldMs:               return (float)Settings::iALHoldMs;
+		case ALMassHoldMs:           return (float)Settings::iALMassHoldMs;
+
+		case SearchHoldMs:           return (float)Settings::iSearchHoldMs;
+		case EngageByScroll:         return Settings::bEngageByScroll ? 1.0f : 0.0f;
+		case Language:               return (float)Settings::iLanguage;
+		case ForceAnsi:              return Settings::bForceAnsi ? 1.0f : 0.0f;
+		case UseConsole:             return Settings::bUseConsole ? 1.0f : 0.0f;
+		case HLDebug:                return Settings::bHLDebug ? 1.0f : 0.0f;
+		default:                     return 0.0f;
+		}
+	}
+
+	void __cdecl Write(unsigned id, float value)
+	{
+		const int bv = (value >= 0.5f) ? 1 : 0;
+		const int iv = (int)(value + (value >= 0.0f ? 0.5f : -0.5f));
+		switch (id)
+		{
+		case DisableInCombat:        Settings::SetAndSave("bDisableInCombat", bv); break;
+		case DisableTheft:           Settings::SetAndSave("bDisableTheft", bv); break;
+		case DisablePickpocketing:   Settings::SetAndSave("bDisablePickpocketing", bv); break;
+		case DisableIfEmpty:         Settings::SetAndSave("bDisableIfEmpty", bv); break;
+		case CloseIfEmpty:           Settings::SetAndSave("bCloseIfEmpty", bv); break;
+		case LootMode:               Settings::SetAndSave("iLootMode", iv < 0 ? 0 : (iv > 1 ? 1 : iv)); break;
+		case KeepOpenNear:           Settings::SetAndSave("bKeepOpenNear", bv); break;
+		case KeepOpenDistance:       Settings::SetAndSave("iKeepOpenDistance", iv); break;
+		case Visual:                 Settings::SetAndSave("iVisual", iv < 0 ? 0 : (iv > 1 ? 1 : iv)); break;
+		case ShowValue:              Settings::SetAndSave("bShowValue", bv); break;
+		case ShowWeight:             Settings::SetAndSave("bShowWeight", bv); break;
+		case ShowValuePerWeight:     Settings::SetAndSave("bShowValuePerWeight", bv); break;
+		case ShowItemIcons:          Settings::SetAndSave("bShowItemIcons", bv); break;
+		case ShowPickpocketChance:   Settings::SetAndSave("bShowPickpocketChance", bv); break;
+		case SmartItemColors:        Settings::SetAndSave("bSmartItemColors", bv); break;
+		case BlockTakeAllOverweight: Settings::SetAndSave("bBlockTakeAllOverweight", bv); break;
+
+		case AnchorX:                Settings::SetAndSave("iAnchorX", iv); break;
+		case AnchorY:                Settings::SetAndSave("iAnchorY", iv); break;
+		case OffsetX:                Settings::SetAndSave("iOffsetX", iv); break;
+		case OffsetY:                Settings::SetAndSave("iOffsetY", iv); break;
+		case Scale:                  Settings::SetAndSave("iScale", iv); break;
+		case MaxLines:               Settings::SetAndSave("iMaxLines", iv); break;
+		case MinLines:               Settings::SetAndSave("iMinLines", iv); break;
+		case ItemLimit:              Settings::SetAndSave("iItemLimit", iv); break;
+		case AlphaNormal:            Settings::SetAndSave("iAlphaNormal", iv); break;
+		case AlphaPassive:           Settings::SetAndSave("iAlphaPassive", iv); break;
+		case AlphaEmpty:             Settings::SetAndSave("iAlphaEmpty", iv); break;
+		case SortBy:                 Settings::SetAndSave("iSortBy", iv); break;
+		case SortByCategory:         Settings::SetAndSave("bSortByCategory", bv); break;
+		case SortDescending:         Settings::SetAndSave("bSortDescending", bv); break;
+		case SortWeightlessFirst:    Settings::SetAndSave("bSortWeightlessFirst", bv); break;
+
+		case HLModule:               Settings::SetAndSave("bHLModule", bv); break;
+		case HLEnabled:              Settings::SetAndSave("bHLEnabled", bv); break;
+		case HLStyle:                Settings::SetAndSave("iHLStyle", iv); break;
+		case HLRedStealable:         Settings::SetAndSave("bHLRedStealable", bv); break;
+		case HLIgnoreUnnamed:        Settings::SetAndSave("bHLIgnoreUnnamed", bv); break;
+		case HLFillPercent:          Settings::SetAndSave("iHLFillPercent", iv); break;
+		case HLCorpses:              Settings::SetAndSave("bHLCorpses", bv); break;
+		case HLCorpseHideSearched:   Settings::SetAndSave("bHLCorpseHideSearched", bv); break;
+		case HLCorpseGlow:           Settings::SetAndSave("iHLCorpseGlow", iv); break;
+		case HLCorpseMaxDist:        Settings::SetAndSave("iHLCorpseMaxDist", iv); break;
+		case HLScanEnabled:          Settings::SetAndSave("bHLScanEnabled", bv); break;
+		case HLScanRadius:           Settings::SetAndSave("iHLScanRadius", iv); break;
+		case HLScanHoldMs:           Settings::SetAndSave("iHLScanHoldMs", iv); break;
+		case HLScanMs:               Settings::SetAndSave("iHLScanMs", iv); break;
+		case HLScanMax:              Settings::SetAndSave("iHLScanMax", iv); break;
+		case HLCorpseFilter:         Settings::SetAndSave("bHLCorpseFilter", bv); break;
+		case HLCFQuest:              Settings::SetAndSave("bHLCFQuest", bv); break;
+		case HLCFKey:                Settings::SetAndSave("bHLCFKey", bv); break;
+		case HLCFEnchanted:          Settings::SetAndSave("bHLCFEnchanted", bv); break;
+		case HLCFBooks:              Settings::SetAndSave("bHLCFBooks", bv); break;
+		case HLCFConsumables:        Settings::SetAndSave("bHLCFConsumables", bv); break;
+		case HLCMinValue:            Settings::SetAndSave("iHLCMinValue", iv); break;
+		case HLCorpseAlways:         Settings::SetAndSave("bHLCorpseAlways", bv); break;
+
+		case AutoLoot:               Settings::SetAndSave("bAutoLoot", bv); break;
+		case ALAlways:               Settings::SetAndSave("bALAlways", bv); break;
+		case ALPickupRadius:         Settings::SetAndSave("iALPickupRadius", iv); break;
+		case ALMaxPerTick:           Settings::SetAndSave("iALMaxPerTick", iv); break;
+		case ALTimedMinutes:         Settings::SetAndSave("iALTimedMinutes", iv); break;
+		case ALHoldMs:               Settings::SetAndSave("iALHoldMs", iv); break;
+		case ALMassHoldMs:           Settings::SetAndSave("iALMassHoldMs", iv); break;
+
+		case SearchHoldMs:           Settings::SetAndSave("iSearchHoldMs", iv); break;
+		case EngageByScroll:         Settings::SetAndSave("bEngageByScroll", bv); break;
+		case Language:               Settings::SetAndSave("iLanguage", iv); break;
+		case ForceAnsi:              Settings::SetAndSave("bForceAnsi", bv); break;
+		case UseConsole:             Settings::SetAndSave("bUseConsole", bv); break;
+		case HLDebug:                Settings::SetAndSave("bHLDebug", bv); break;
+
+		case ActSave:                Settings::Load(); break;
+		case ActReset:               Settings::Load(); break;
+		default: break;
+		}
+	}
+
+	const Setting kGenCore[] = {
+		{ LootMode,             "Loot mode",                 Choice, 0, 0, kLootModes, Count(kLootModes) },
+		{ KeepOpenNear,         "Keep open while nearby",    Check },
+		{ KeepOpenDistance,     "Keep open distance",        Slider, 50, 600 },
+		{ DisableInCombat,      "Disable in combat",         Check },
+		{ DisableTheft,         "Disable theft",             Check },
+		{ DisablePickpocketing, "Disable pickpocketing",     Check },
+		{ DisableIfEmpty,       "Disable if empty",          Check },
+		{ CloseIfEmpty,         "Close if empty",            Check },
+	};
+	const Setting kGenDisp[] = {
+		{ Visual,                 "Menu visual style",       Choice, 0, 0, kVisuals, Count(kVisuals) },
+		{ ShowValue,              "Show item value",         Check },
+		{ ShowWeight,             "Show item weight",        Check },
+		{ ShowValuePerWeight,     "Show value per weight",   Check },
+		{ ShowItemIcons,          "Show item icons",         Check },
+		{ ShowPickpocketChance,   "Show pickpocket chance",  Check },
+		{ SmartItemColors,        "Smart item colors",       Check },
+		{ BlockTakeAllOverweight, "Block take-all if heavy", Check },
+	};
+	const Setting kLayPos[] = {
+		{ AnchorX,   "Anchor X",           Choice, 0, 0, kAnchorX, Count(kAnchorX) },
+		{ AnchorY,   "Anchor Y",           Choice, 0, 0, kAnchorY, Count(kAnchorY) },
+		{ OffsetX,   "Offset X",           Slider, -1000, 1000 },
+		{ OffsetY,   "Offset Y",           Slider, -1000, 1000 },
+		{ Scale,     "Scale (%)",          Slider, 25, 250 },
+		{ MaxLines,  "Max visible lines",  Slider, 1, 20 },
+		{ MinLines,  "Min visible lines",  Slider, 0, 10 },
+		{ ItemLimit, "Container limit",    Slider, 0, 200 },
+	};
+	const Setting kLayAlphaSort[] = {
+		{ AlphaNormal,         "Opacity active (%)",    Slider, 10, 100 },
+		{ AlphaPassive,        "Opacity passive (%)",   Slider, 10, 100 },
+		{ AlphaEmpty,          "Opacity empty (%)",     Slider, 0, 100 },
+		{ SortBy,              "Sort by",               Choice, 0, 0, kSortBy, Count(kSortBy) },
+		{ SortByCategory,      "Sort by category",      Check },
+		{ SortDescending,      "Sort descending",       Check },
+		{ SortWeightlessFirst, "Weightless items first",Check },
+	};
+	const Setting kHLCore[] = {
+		{ HLModule,             "Enable highlight module",  Check },
+		{ HLEnabled,            "Crosshair highlight",      Check },
+		{ HLStyle,              "Highlight style",          Choice, 0, 0, kHLStyles, Count(kHLStyles) },
+		{ HLRedStealable,       "Red for stealable items",  Check },
+		{ HLIgnoreUnnamed,      "Ignore unnamed items",     Check },
+		{ HLFillPercent,        "Fill intensity (%)",       Slider, 0, 100 },
+		{ HLCorpses,            "Highlight corpses",        Check },
+		{ HLCorpseHideSearched, "Hide searched corpses",    Check },
+		{ HLCorpseGlow,         "Corpse glow color",        Choice, 0, 0, kGlowColors, Count(kGlowColors) },
+		{ HLCorpseMaxDist,      "Corpse max distance",      Slider, 200, 4000 },
+	};
+	const Setting kHLScan[] = {
+		{ HLScanEnabled,   "Enable pulse scan",          Check },
+		{ HLScanRadius,    "Scan radius",                Slider, 300, 3000 },
+		{ HLScanHoldMs,    "Scan hold (ms)",             Slider, 100, 2000 },
+		{ HLScanMs,        "Scan duration (ms)",         Slider, 500, 10000 },
+		{ HLScanMax,       "Scan max targets",           Slider, 8, 128 },
+		{ HLCorpseFilter,  "Filter corpse loot",         Check },
+		{ HLCFQuest,       "Show quest items",           Check },
+		{ HLCFKey,         "Show keys",                  Check },
+		{ HLCFEnchanted,   "Show enchanted items",       Check },
+		{ HLCFBooks,       "Show books",                 Check },
+		{ HLCFConsumables, "Show consumables",           Check },
+		{ HLCMinValue,     "Min value threshold",        Slider, 0, 5000 },
+		{ HLCorpseAlways,  "Always glow corpses",        Check },
+	};
+	const Setting kALCore[] = {
+		{ AutoLoot,       "Enable Auto-Loot",         Check },
+		{ ALAlways,       "Always active",            Check },
+		{ ALPickupRadius, "Pickup radius",            Slider, 50, 1000 },
+		{ ALMaxPerTick,   "Max items per tick",       Slider, 1, 50 },
+		{ ALTimedMinutes, "Timed duration (min)",     Slider, 0, 60 },
+		{ ALHoldMs,       "Hold time (ms)",           Slider, 0, 2000 },
+		{ ALMassHoldMs,   "Mass loot hold (ms)",      Slider, 0, 5000 },
+	};
+	const Setting kAdvCtrl[] = {
+		{ EngageByScroll, "Engage by mouse wheel",    Check },
+		{ SearchHoldMs,   "Search hold time (ms)",    Slider, 0, 2000 },
+		{ Language,       "Language",                 Choice, 0, 0, kLangs, Count(kLangs) },
+		{ ForceAnsi,      "Force ANSI text",          Check },
+		{ UseConsole,     "Use console output",       Check },
+		{ HLDebug,        "Highlight debug logging",  Check },
+	};
+	const Setting kAdvAct[] = {
+		{ ActSave,  "Reload INI now",    Action },
+		{ ActReset, "Reload from disk",  Action },
+	};
+
+	const Group kGeneralGroups[] = {
+		{ "CORE",    kGenCore, Count(kGenCore), 0 },
+		{ "DISPLAY", kGenDisp, Count(kGenDisp), 1 },
+	};
+	const Group kLayoutGroups[] = {
+		{ "POSITION & SCALE", kLayPos,       Count(kLayPos),       0 },
+		{ "ALPHA & SORTING",  kLayAlphaSort, Count(kLayAlphaSort), 1 },
+	};
+	const Group kHLGroups[] = {
+		{ "HIGHLIGHT",     kHLCore, Count(kHLCore), 0 },
+		{ "SCAN & FILTER", kHLScan, Count(kHLScan), 1 },
+	};
+	const Group kALGroups[] = {
+		{ "AUTO-LOOT", kALCore, Count(kALCore), 0 },
+	};
+	const Group kAdvGroups[] = {
+		{ "CONTROLS", kAdvCtrl, Count(kAdvCtrl), 0 },
+		{ "PROFILE",  kAdvAct,  Count(kAdvAct),  1 },
+	};
+
+	const Tab kTabs[] = {
+		{ "General",   kGeneralGroups, Count(kGeneralGroups) },
+		{ "Layout",    kLayoutGroups,  Count(kLayoutGroups) },
+		{ "Highlight", kHLGroups,      Count(kHLGroups) },
+		{ "Auto-Loot", kALGroups,      Count(kALGroups) },
+		{ "Advanced",  kAdvGroups,     Count(kAdvGroups) },
+	};
+
+	const Page kPage = {
+		1, sizeof(Page),
+		"QUICKLOOT, HIGHLIGHT AND AUTO-LOOT   /   KHA-OS NORDIC",
+		"VERSION 1.8",
+		kTabs, Count(kTabs),
+		Read, Write
+	};
+}
+KHAOS_REGISTER_SETTINGS(BLNordic::kPage)

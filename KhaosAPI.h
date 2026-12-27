@@ -92,4 +92,6 @@ static_assert(sizeof(KHAOS_HostServices) == 24,
 
 typedef bool (*KHAOS_GetHostServicesFn)(KHAOS_HostServices*);
 
+#ifdef KHAOS_EXPORTS
 KHAOS_ABI bool KHAOS_GetHostServices(KHAOS_HostServices* outServices);
+#endif
